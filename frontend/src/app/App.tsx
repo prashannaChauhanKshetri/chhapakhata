@@ -53,6 +53,23 @@ function NoServerYet() {
   );
 }
 
+/** The pages anyone may read without signing in, by address. */
+function publicPage(path: string): React.ReactNode | null {
+  if (path === '/') return <HomePage />;
+  if (path === '/terms') return <TermsPage />;
+  if (path === '/privacy') return <PrivacyPage />;
+  return null;
+}
+
+function withCookieNotice(page: React.ReactNode) {
+  return (
+    <>
+      {page}
+      <CookieNotice />
+    </>
+  );
+}
+
 function Gate() {
   const { user, loading } = useAuth();
   const { connection } = useConnection();
@@ -71,24 +88,17 @@ function Gate() {
     }
   }, [user]);
 
-  if (loading) return connection === 'online' ? <AppSkeleton /> : <NoServerYet />;
-  // Signed out: the home page for visitors at the bare address; anything else
-  // (a staff link, /login) asks them to sign in.
-  if (!user)
-    return (
-      <>
-        {path === '/' ? (
-          <HomePage />
-        ) : path === '/terms' ? (
-          <TermsPage />
-        ) : path === '/privacy' ? (
-          <PrivacyPage />
-        ) : (
-          <LoginPage />
-        )}
-        <CookieNotice />
-      </>
-    );
+  const page = publicPage(path);
+  if (loading) {
+    if (connection === 'online') return <AppSkeleton />;
+    // The home page, terms and privacy are only text: show them even when the
+    // server cannot be reached (or may not be asked, as for search engines, which
+    // robots.txt keeps out of /api/). Anything else waits for the shop computer.
+    return page ? withCookieNotice(page) : <NoServerYet />;
+  }
+  // Signed out: the public page at its address; anything else (a staff link,
+  // /login) asks them to sign in.
+  if (!user) return withCookieNotice(page ?? <LoginPage />);
   return <RouterProvider router={router} />;
 }
 

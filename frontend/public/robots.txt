@@ -9,6 +9,7 @@ Allow: /brand/
 Allow: /favicon
 Allow: /apple-touch-icon.png
 Allow: /manifest.webmanifest
+Allow: /sitemap.xml
 Disallow: /
 
 Sitemap: https://chhapakhata.tech/sitemap.xml

@@ -68,3 +68,20 @@ test('the email button offers Gmail, an email app or a copy; legal pages and the
     'https://chhapakhata.tech/privacy',
   );
 });
+
+test('search engines, kept out of /api/ by robots.txt, still read the public pages', async ({
+  page,
+}) => {
+  await page.route(/\/api\/v1\//, (route) => route.abort());
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Every job and every rupee, from counter to collection.',
+  );
+  await page.goto('/privacy');
+  await expect(page.getByRole('heading', { name: 'Privacy policy' })).toBeVisible();
+  await page.goto('/terms');
+  await expect(page.getByRole('heading', { name: 'Terms of service' })).toBeVisible();
+  // The app itself still says it cannot reach the server.
+  await page.goto('/orders');
+  await expect(page.getByText('Cannot reach the shop computer')).toBeVisible();
+});
