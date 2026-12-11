@@ -1,0 +1,17 @@
+# Override for a server shared with Hisabsar: the edge Caddy owns ports 80/443, and this stack's
+# web container joins the shared `edge` network instead of publishing ports.
+#   docker compose -f docker-compose.yml -f docker-compose.edge.yml up -d
+# (or COMPOSE_FILE=docker-compose.yml:docker-compose.edge.yml in .env). Undo: run without this file.
+services:
+  web:
+    ports: !reset []
+    volumes:
+      - ./Caddyfile.edge:/etc/caddy/Caddyfile.edge:ro
+    networks:
+      default: {}
+      edge:
+        aliases: [chhapakhata-web]
+
+networks:
+  edge:
+    external: true
