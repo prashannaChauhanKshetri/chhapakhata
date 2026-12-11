@@ -1,0 +1,73 @@
+# Behind a shared edge Caddy (the server also runs Hisabsar; see Hisabsar's docs/deploy.md).
+# The edge holds the certificate for SITE_ADDRESS and passes requests here over plain HTTP on the
+# private Docker network, with the visitor's address in X-Real-IP (it trusts Cloudflare's header only
+# from Cloudflare's servers). Everything below the global block is the same as Caddyfile.public.
+# Use: CADDYFILE=Caddyfile.edge in .env, and docker-compose.edge.yml as an override.
+{
+	admin off
+	auto_https off
+	servers {
+		# Only the edge (private Docker network) can reach this server.
+		trusted_proxies static private_ranges
+		client_ip_headers X-Real-IP
+	}
+}
+
+:80 {
+
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# Public certificate, no plain-HTTP fallback: browsers may insist on HTTPS.
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	handle /api/* {
+		# Largest upload is a 10 MB import file.
+		request_body {
+			max_size 12MB
+		}
+		reverse_proxy api:8000 {
+			# The visitor's real address (see apps/core/client_ip.py).
+			header_up X-Real-IP {client_ip}
+		}
+	}
+	handle /django-admin/* {
+		reverse_proxy api:8000 {
+			header_up X-Real-IP {client_ip}
+		}
+	}
+	handle_path /static/* {
+		root * /data/static
+		file_server
+	}
+	# Private uploads (the shop's stamp and signature) are never served as
+	# files; the app hands them out to signed-in users only.
+	handle /media/private/* {
+		respond 404
+	}
+	handle_path /media/* {
+		root * /data/media
+		file_server
+	}
+
+	# The single-page app: unknown paths fall back to index.html.
+	handle {
+		root * /srv/app
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		# The service worker and app manifest must be re-checked on every visit,
+		# or installed phones would keep running an old version.
+		@app_shell path /sw.js /manifest.webmanifest /index.html /
+		header @app_shell Cache-Control "no-cache"
+		# Only the app's own scripts may run: an injected script is refused.
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-src 'self' blob:; object-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		try_files {path} /index.html
+		file_server
+	}
+}
