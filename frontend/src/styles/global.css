@@ -42,7 +42,8 @@ body {
 }
 
 /* Data tables: quiet header, clear row separation. */
-.mantine-datatable thead th {
+.mantine-datatable thead th,
+.mantine-Table-thead .mantine-Table-th {
   background: var(--ck-bg);
   color: var(--ck-text-muted);
   font-size: var(--mantine-font-size-xs);

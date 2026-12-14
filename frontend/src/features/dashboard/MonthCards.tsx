@@ -177,7 +177,7 @@ export function CollectedMonthCard({ month }: { month: Month }) {
   );
 }
 
-const AGE_LABEL: Record<string, string> = {
+export const AGE_LABEL: Record<string, string> = {
   '0-30': '0–30 days',
   '31-60': '31–60 days',
   '61-90': '61–90 days',

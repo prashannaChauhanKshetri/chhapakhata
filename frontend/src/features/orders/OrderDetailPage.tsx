@@ -45,7 +45,14 @@ import { SectionCard } from '@/components/SectionCard';
 import { WorkSteps } from '@/components/WorkProgress';
 import { StageBadge, StatusBadge } from '@/components/StatusBadge';
 import { notifyError, notifySuccess } from '@/lib/forms';
-import { deadlineLabel, formatAmount, formatDateTime, formatQty, toNumber } from '@/lib/format';
+import {
+  deadlineLabel,
+  formatAmount,
+  formatDate,
+  formatDateTime,
+  formatQty,
+  toNumber,
+} from '@/lib/format';
 import { INVOICE_STATUS, ORDER_STATUS, PAYMENT_STATUS } from '@/lib/status';
 
 import { openReceivePayment } from '../billing/ReceivePaymentForm';
@@ -53,6 +60,7 @@ import { openMakeBill } from '../billing/MakeBillForm';
 import { openDeliver } from './DeliverForm';
 import { useTracksProduction } from './useCatalog';
 import { openEditDetails } from './EditDetailsForm';
+import { OrderHistory } from './OrderHistory';
 
 export default function OrderDetailPage() {
   const { t } = useTranslation();
@@ -170,7 +178,7 @@ export default function OrderDetailPage() {
             )}
           </Group>
         }
-        description={`${order.customer.name}${order.customer.phone ? ` · ${order.customer.phone}` : ''}`}
+        description={`${order.customer.name}${order.customer.phone ? `, ${order.customer.phone}` : ''}`}
         actions={
           <>
             {a.can_confirm && (
@@ -352,8 +360,12 @@ export default function OrderDetailPage() {
                         <Table.Td>
                           <Text size="sm" fw={500}>
                             {item.media_name}
-                            {item.description ? ` · ${item.description}` : ''}
                           </Text>
+                          {item.description && (
+                            <Text size="xs" c="dimmed">
+                              {item.description}
+                            </Text>
+                          )}
                           {item.addons.length > 0 && (
                             <Text size="xs" c="dimmed">
                               +{' '}
@@ -447,7 +459,7 @@ export default function OrderDetailPage() {
                   gap="xl"
                   justify="flex-end"
                   pt={6}
-                  style={{ borderTop: '1px solid var(--mantine-color-slate-9)' }}
+                  style={{ borderTop: '1px solid var(--ck-border)' }}
                 >
                   <Text fw={600}>{t('Total')}</Text>
                   <Money value={order.total} fw={600} miw={110} ta="right" />
@@ -462,6 +474,7 @@ export default function OrderDetailPage() {
                 </Text>
               </SectionCard>
             )}
+            <OrderHistory order={order} />
           </Stack>
         </Grid.Col>
 
@@ -539,7 +552,9 @@ export default function OrderDetailPage() {
             <SectionCard title={t('Invoices')}>
               {order.invoices.length === 0 ? (
                 <Text size="sm" c="dimmed">
-                  {t('No invoice yet.')}
+                  {order.status === 'quotation' || order.status === 'cancelled'
+                    ? t('No invoice yet.')
+                    : t('No invoice yet. Issue one when the work is ready.')}
                 </Text>
               ) : (
                 <Stack gap="xs">
@@ -574,10 +589,10 @@ export default function OrderDetailPage() {
                           fw={500}
                           td={p.status === 'void' ? 'line-through' : undefined}
                         >
-                          {p.receipt_no} · {p.mode_label}
+                          {p.receipt_no}
                         </Text>
                         <Text size="xs" c="dimmed">
-                          {p.payment_date}
+                          {p.mode_label}, {formatDate(p.payment_date)}
                           {p.is_advance ? ` · ${t('advance')}` : ''}
                         </Text>
                       </div>
@@ -585,7 +600,12 @@ export default function OrderDetailPage() {
                         {p.status === 'void' && (
                           <StatusBadge value={p.status} map={PAYMENT_STATUS} size="sm" />
                         )}
-                        <Money value={p.amount} size="sm" />
+                        <Money
+                          value={p.amount}
+                          size="sm"
+                          fw={600}
+                          c={p.status === 'void' ? 'dimmed' : 'green.8'}
+                        />
                       </Group>
                     </Group>
                   ))}

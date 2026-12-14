@@ -1,0 +1,31 @@
+/* Shared chart pieces: hover box and legend swatch. */
+
+.tip {
+  min-width: 140px;
+  padding: 8px 10px;
+  border: 1px solid var(--ck-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--ck-surface);
+  box-shadow: var(--mantine-shadow-md);
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* Two charts side by side; one above the other on narrow screens. */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
+}
+
+@mixin smaller-than $mantine-breakpoint-md {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

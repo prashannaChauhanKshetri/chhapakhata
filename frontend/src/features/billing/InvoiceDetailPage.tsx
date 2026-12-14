@@ -7,6 +7,7 @@ import {
   Grid,
   Group,
   Menu,
+  Progress,
   Stack,
   Table,
   Text,
@@ -19,19 +20,19 @@ import { Link, useParams } from 'react-router';
 import { api, unwrap } from '@/api/client';
 import { openFile } from '@/api/files';
 import { apiGet } from '@/api/http';
-import type { Customer, InvoiceDetail } from '@/api/types';
+import type { Customer, InvoiceDetail, ShopSettings } from '@/api/types';
 import { useAuth } from '@/auth/AuthContext';
 import { DualDate } from '@/components/DualDate';
 import { KeyValue } from '@/components/KeyValue';
+import { LogoMark } from '@/components/Logo';
 import { Money } from '@/components/Money';
 import { PageHeader } from '@/components/PageHeader';
 import { DetailSkeleton } from '@/components/Skeletons';
 import { QueryError } from '@/components/QueryError';
 import { openReasonModal } from '@/components/ReasonModal';
-import { SectionCard } from '@/components/SectionCard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { notifyError, notifySuccess } from '@/lib/forms';
-import { formatAmount, formatDateTime, formatQty, toNumber } from '@/lib/format';
+import { formatAmount, formatDate, formatDateTime, formatQty, toNumber } from '@/lib/format';
 import { Perm } from '@/lib/permissions';
 import { INVOICE_STATUS } from '@/lib/status';
 
@@ -49,6 +50,11 @@ export default function InvoiceDetailPage() {
   } = useQuery({
     queryKey: ['invoices', Number(id)],
     queryFn: () => apiGet<InvoiceDetail>(`/api/v1/invoices/${id}/`),
+  });
+  // The letterhead: the same shop details the printed invoice carries.
+  const { data: shop } = useQuery({
+    queryKey: ['settings', 'shop'],
+    queryFn: () => apiGet<ShopSettings>('/api/v1/settings/shop/'),
   });
 
   if (error) return <QueryError error={error} onRetry={() => void refetch()} />;
@@ -161,7 +167,81 @@ export default function InvoiceDetailPage() {
 
       <Grid gap="lg">
         <Grid.Col span={{ base: 12, lg: 8 }}>
-          <SectionCard title={t('Particulars')} flush>
+          <Card padding={0}>
+            {/* Laid out like the printed invoice: letterhead, buyer, lines, totals. */}
+            <Group
+              justify="space-between"
+              align="flex-start"
+              gap="md"
+              p="var(--ck-card-pad)"
+              wrap="wrap"
+            >
+              <Group gap="sm" align="flex-start" wrap="nowrap" miw={0}>
+                <LogoMark size={44} />
+                <div>
+                  <Text fw={600} size="lg" lh={1.3}>
+                    {shop?.name}
+                  </Text>
+                  {shop?.tagline && (
+                    <Text size="xs" c="dimmed">
+                      {shop.tagline}
+                    </Text>
+                  )}
+                  <Text size="xs" c="dimmed">
+                    {[shop?.address, shop?.pan_vat_number && `PAN ${shop.pan_vat_number}`]
+                      .filter(Boolean)
+                      .join('. ')}
+                  </Text>
+                </div>
+              </Group>
+              <Stack gap={0} align="flex-end">
+                <Text fw={600} size="xl" c="orange.8">
+                  {invoice.is_vat_invoice ? t('Tax invoice') : t('Invoice')}
+                </Text>
+                <Text size="sm" fw={500}>
+                  {invoice.invoice_no}
+                </Text>
+                <Text size="xs" c="dimmed">
+                  {invoice.invoice_date_bs} BS, {formatDate(invoice.invoice_date)}
+                </Text>
+              </Stack>
+            </Group>
+            <Group
+              justify="space-between"
+              align="flex-start"
+              gap="md"
+              mx="var(--ck-card-pad)"
+              py="md"
+              wrap="wrap"
+              style={{ borderTop: '1px solid var(--ck-border)' }}
+            >
+              <div>
+                <Text size="xs" c="dimmed">
+                  {t('Bill to')}
+                </Text>
+                <Text fw={600}>{invoice.customer_name}</Text>
+                {invoice.customer_address && (
+                  <Text size="sm" c="slate.7">
+                    {invoice.customer_address}
+                  </Text>
+                )}
+                {invoice.customer_pan && (
+                  <Text size="sm" c="slate.7">
+                    PAN {invoice.customer_pan}
+                  </Text>
+                )}
+              </div>
+              <Stack gap={0} align="flex-end">
+                <Text size="xs" c="dimmed">
+                  {invoice.orders.length > 1 ? t('Orders') : t('Order')}
+                </Text>
+                <Text fw={600}>
+                  {(invoice.orders.length ? invoice.orders : [invoice.order])
+                    .map((o) => o.order_no)
+                    .join(', ')}
+                </Text>
+              </Stack>
+            </Group>
             <Box hiddenFrom="sm" className="ck-rows">
               {invoice.lines.map((line) => (
                 <div key={line.line_no} className="ck-row">
@@ -252,12 +332,8 @@ export default function InvoiceDetailPage() {
                     </Text>
                   </Group>
                 ))}
-              <Group
-                gap="xl"
-                pt={6}
-                style={{ borderTop: '1px solid var(--mantine-color-slate-9)' }}
-              >
-                <Text fw={600}>{t('Grand total')}</Text>
+              <Group gap="xl" pt={6} style={{ borderTop: '1px solid var(--ck-border)' }}>
+                <Text fw={600}>{t('Total')}</Text>
                 <Money
                   value={invoice.total}
                   fw={600}
@@ -266,11 +342,34 @@ export default function InvoiceDetailPage() {
                   td={cancelled ? 'line-through' : undefined}
                 />
               </Group>
-              <Text size="xs" c="dimmed" mt={4}>
-                {invoice.amount_in_words}
-              </Text>
             </Stack>
-          </SectionCard>
+            <Group
+              justify="space-between"
+              align="flex-end"
+              gap="md"
+              mx="var(--ck-card-pad)"
+              py="md"
+              wrap="wrap"
+              style={{ borderTop: '1px solid var(--ck-border)' }}
+            >
+              <div>
+                <Text size="xs" c="dimmed">
+                  {t('In words')}
+                </Text>
+                <Text size="sm">{invoice.amount_in_words}</Text>
+              </div>
+              <Text
+                size="xs"
+                c="dimmed"
+                ta="center"
+                w={180}
+                pt={28}
+                style={{ borderTop: '1px solid var(--ck-decor)' }}
+              >
+                {t('Authorised signature')}
+              </Text>
+            </Group>
+          </Card>
         </Grid.Col>
         <Grid.Col span={{ base: 12, lg: 4 }}>
           <Stack gap="lg">
@@ -286,8 +385,26 @@ export default function InvoiceDetailPage() {
                   c={toNumber(invoice.order_balance) > 0 ? 'red.7' : 'slate.9'}
                   style={{ fontVariantNumeric: 'normal' }}
                 />
-                <Text size="xs" c="dimmed">
-                  {t('Paid')} {formatAmount(invoice.order_paid)}
+                <Progress
+                  mt="sm"
+                  size={6}
+                  color="green"
+                  value={
+                    toNumber(invoice.order_paid) + toNumber(invoice.order_balance) > 0
+                      ? (toNumber(invoice.order_paid) /
+                          (toNumber(invoice.order_paid) + toNumber(invoice.order_balance))) *
+                        100
+                      : 0
+                  }
+                  aria-label={t('Paid so far')}
+                />
+                <Text size="xs" c="dimmed" mt={6}>
+                  {t('Rs {{paid}} paid of Rs {{total}}', {
+                    paid: formatAmount(invoice.order_paid),
+                    total: formatAmount(
+                      toNumber(invoice.order_paid) + toNumber(invoice.order_balance),
+                    ),
+                  })}
                 </Text>
               </Card>
             )}

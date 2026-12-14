@@ -26,6 +26,7 @@ import {
   Modal,
   NumberInput,
   Paper,
+  SegmentedControl,
   rem,
   Select,
   Table,
@@ -212,8 +213,11 @@ export const theme = createTheme({
     }),
     Paper: Paper.extend({ defaultProps: { radius: 'lg' } }),
     Badge: Badge.extend({
-      defaultProps: { radius: 'sm', variant: 'light', size: 'md', fw: 500 },
+      defaultProps: { radius: 'xl', variant: 'light', size: 'md', fw: 500 },
       styles: { root: { textTransform: 'none', letterSpacing: 0 } },
+    }),
+    SegmentedControl: SegmentedControl.extend({
+      defaultProps: { radius: 'md', withItemsBorders: false },
     }),
     Modal: Modal.extend({
       defaultProps: {

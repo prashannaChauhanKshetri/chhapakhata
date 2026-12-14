@@ -141,3 +141,11 @@
   background: var(--mantine-color-amber-1);
   color: var(--mantine-color-amber-9);
 }
+
+/* Logo row: the same height as the top bar beside it. */
+.brandRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+}

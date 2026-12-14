@@ -4,6 +4,7 @@ import {
   Avatar,
   Box,
   Burger,
+  CloseButton,
   Group,
   Menu,
   ScrollArea,
@@ -124,6 +125,7 @@ export function AppLayout() {
     // use links, navigation and permissions like any page.
     <ModalsProvider labels={{ confirm: t('Confirm'), cancel: t('Cancel') }}>
       <AppShell
+        layout="alt"
         header={{ height: 64 }}
         navbar={{ width: 248, breakpoint: 'md', collapsed: { mobile: !opened } }}
         padding={0}
@@ -223,10 +225,12 @@ export function AppLayout() {
         </AppShell.Header>
 
         <AppShell.Navbar className={classes.navbar}>
-          <AppShell.Section px="md" pt={14} pb={12}>
+          <AppShell.Section px="md" className={classes.brandRow}>
             <Link to="/" className={classes.brand} aria-label={t('ChhapaKhata home')}>
               <Logo size={30} />
             </Link>
+            {/* On phones the open menu covers the top bar, so it closes from here. */}
+            <CloseButton hiddenFrom="md" onClick={toggle} aria-label={t('Close menu')} />
           </AppShell.Section>
           <AppShell.Section grow component={ScrollArea} px="sm">
             <Stack gap={8} pb="sm">
