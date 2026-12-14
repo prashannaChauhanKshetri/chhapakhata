@@ -1,56 +1,235 @@
-/* The dashboard reads like the shop's day book: one strip of today's figures,
-   then the work and money lists as plain tables. */
+/* The dashboard, as designed in Figma: the month in four figures, billed
+   against collected beside who is in today, the three lists to act on, then
+   the month in three donuts. */
 
-.today {
+.rowFour {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  background: var(--ck-surface);
-  border: 1px solid var(--ck-border);
-  border-radius: var(--mantine-radius-lg);
-  overflow: hidden;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
 }
 
-.figure {
-  display: block;
-  padding: 14px var(--ck-card-pad);
+.rowTrend {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  gap: var(--mantine-spacing-md);
+}
+
+.rowList {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--mantine-spacing-md);
+}
+
+.rowThree {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
+}
+
+/* -- Figure cards ---------------------------------------------------------- */
+
+.figureCard,
+.todayCard {
+  display: flex;
+  flex-direction: column;
+  min-height: 248px;
   color: inherit;
   text-decoration: none;
-  border-right: 1px solid var(--ck-border);
-  margin-right: -1px;
-  border-bottom: 1px solid var(--ck-border);
-  margin-bottom: -1px;
+}
+
+.todayCard {
+  min-height: 0;
+  transition: border-color 120ms ease;
 
   &[href]:hover {
-    background: var(--ck-bg);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--mantine-color-orange-6);
-    outline-offset: -2px;
+    border-color: var(--mantine-color-slate-3);
   }
 }
 
-.label {
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: var(--ck-text-muted);
+.figureLink {
+  color: var(--ck-text-strong);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
 }
 
-.value {
+.figureIcon {
+  display: inline-flex;
+  padding: 7px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--ck-accent-wash);
+  color: var(--mantine-color-orange-7);
+}
+
+.bigValue {
   margin-top: 4px;
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.15;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
-  color: var(--ck-text);
+  white-space: nowrap;
 }
 
-.sub {
-  margin-top: 2px;
-  font-size: var(--mantine-font-size-xs);
+.midValue {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.figureChart {
+  margin-top: auto;
+  padding-top: var(--mantine-spacing-md);
+}
+
+.ageBar {
+  display: flex;
+  gap: 3px;
+  height: 8px;
+  margin-bottom: var(--mantine-spacing-md);
+
+  & span {
+    border-radius: 3px;
+    min-width: 6px;
+  }
+}
+
+.ageRows {
+  display: grid;
+  gap: 6px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* Hover box for the small charts. */
+.tip {
+  padding: 8px 10px;
+  border: 1px solid var(--ck-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--ck-surface);
+  box-shadow: var(--mantine-shadow-md);
+  min-width: 120px;
+}
+
+/* -- Calendar ------------------------------------------------------------------ */
+
+.calendar {
+  min-height: 248px;
+}
+
+.calGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  row-gap: 2px;
+  text-align: center;
+}
+
+.calHead {
+  padding-bottom: 4px;
+  font-size: 11px;
   color: var(--ck-text-muted);
+}
+
+.calDay {
+  position: relative;
+  justify-self: center;
+  width: 28px;
+  height: 26px;
+  line-height: 26px;
+  border-radius: var(--mantine-radius-sm);
+  font-size: var(--mantine-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.calHoliday {
+  color: var(--mantine-color-red-7);
+}
+
+.calToday {
+  background: var(--mantine-color-orange-7);
+  color: #fff;
+  font-weight: 600;
+}
+
+.calDot {
+  position: absolute;
+  left: 50%;
+  bottom: -1px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--mantine-color-orange-6);
+  display: inline-block;
+}
+
+/* -- Trend and staff ------------------------------------------------------------- */
+
+.trendCard {
+  display: flex;
+  flex-direction: column;
+}
+
+.trendChart {
+  flex: 1;
+  min-height: 240px;
+}
+
+.staffCard {
+  display: flex;
+  flex-direction: column;
+}
+
+/* -- Lists --------------------------------------------------------------------- */
+
+.listCard {
+  display: flex;
+  flex-direction: column;
+}
+
+.flushHead {
+  padding: var(--ck-card-pad) var(--ck-card-pad) 0;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  padding: 11px 0;
+
+  & + & {
+    border-top: 1px solid var(--ck-border);
+  }
+}
+
+.rowMain {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-align: left;
+}
+
+.stockRows {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+}
+
+.stockRow {
+  display: block;
+  color: inherit;
 }
 
 /* Production: stage, then how many jobs are in it. */
@@ -62,10 +241,7 @@
   padding: 9px var(--ck-card-pad);
   color: inherit;
   text-decoration: none;
-
-  & + & {
-    border-top: 1px solid var(--ck-border);
-  }
+  border-top: 1px solid var(--ck-border);
 
   & strong {
     font-variant-numeric: tabular-nums;
@@ -73,12 +249,42 @@
   }
 }
 
-@mixin smaller-than $mantine-breakpoint-xs {
-  .today {
-    grid-template-columns: 1fr 1fr;
+/* -- Narrower screens ------------------------------------------------------------- */
+
+@mixin smaller-than $mantine-breakpoint-xl {
+  .rowList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    & > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+@mixin smaller-than $mantine-breakpoint-lg {
+  .rowFour,
+  .rowThree {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .value {
-    font-size: 20px;
+  .rowTrend {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@mixin smaller-than $mantine-breakpoint-sm {
+  .rowFour,
+  .rowThree,
+  .rowList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .figureCard,
+  .calendar {
+    min-height: 0;
+  }
+
+  .bigValue {
+    font-size: 22px;
   }
 }

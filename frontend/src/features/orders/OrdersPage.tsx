@@ -10,7 +10,7 @@ import {
   Text,
   TextInput,
 } from '@mantine/core';
-import { IconFileSpreadsheet, IconPrinter, IconSearch } from '@tabler/icons-react';
+import { IconFileSpreadsheet, IconPlus, IconPrinter, IconSearch } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { DataTable } from '@/components/DataTable';
 import { useTranslation } from 'react-i18next';
@@ -109,6 +109,11 @@ export default function OrdersPage() {
                 leftSection={<IconFileSpreadsheet size={16} />}
               >
                 {t('Excel import / export')}
+              </Button>
+            </Can>
+            <Can perm={Perm.ORDERS_MANAGE}>
+              <Button component={Link} to="/orders/new" leftSection={<IconPlus size={16} />}>
+                {t('New order')}
               </Button>
             </Can>
           </>

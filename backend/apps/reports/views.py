@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.billing.models import Invoice, InvoiceStatus, Payment, PaymentStatus
-from apps.billing.selectors import outstanding_by_customer
+from apps.billing.selectors import AGING_BUCKETS, outstanding_by_customer
 from apps.core.dates import bs_month_range, bs_string, local_today
 from apps.core.documents import pdf_response, xlsx_response
 from apps.core.money import ZERO, q2
@@ -23,7 +23,7 @@ from apps.inventory.models import StockItem
 from apps.orders.models import Order, OrderStatus
 from apps.production.models import ACTIVE_STAGES, Job, Stage
 
-from . import selectors
+from . import dashboard, selectors
 from .exporters import report_to_pdf, report_to_xlsx
 from .insights import dues_follow_up, insights
 from .serializers import InsightsSerializer
@@ -190,6 +190,11 @@ class DashboardView(APIView):
             from apps.system.selectors import backup_status
 
             data["backup"] = backup_status()
+            data["month"] = {
+                **_month_mix(today, outstanding),
+                **dashboard.month_so_far(today),
+                "stock_value": dashboard.stock_value(),
+            }
 
         if Perm.PRODUCTION_VIEW in held:
             jobs = Job.objects.filter(stage__in=ACTIVE_STAGES)
@@ -250,6 +255,11 @@ class DashboardView(APIView):
                 .select_related("customer")
                 .order_by("-created_at")[:6]
             ]
+            data["payments_last_2_days"] = _money(
+                Payment.objects.filter(
+                    status=PaymentStatus.VALID, payment_date__gte=today - dt.timedelta(days=1)
+                ).aggregate(s=Sum("amount"))["s"]
+            )
 
         if Perm.LEDGER_VIEW in held:
             data["dues_follow_up"] = dues_follow_up()
@@ -262,6 +272,87 @@ class DashboardView(APIView):
                 "sqft": f"{mine.summary[1].value:.2f}",
                 "period_start": month_start.isoformat(),
             }
+        return Response(data)
+
+
+def _month_mix(today: dt.date, outstanding: dict) -> dict:
+    """This BS month so far, for the dashboard donuts: money in by mode, orders by
+    status, and what customers owe by age today."""
+    month_start, _ = bs_month_range(today)
+    by_mode: dict[str, Decimal] = {}
+    counts: dict[str, int] = {}
+    for p in Payment.objects.filter(
+        status=PaymentStatus.VALID, payment_date__gte=month_start, payment_date__lte=today
+    ).only("mode", "wallet", "amount"):
+        by_mode[p.mode_label] = by_mode.get(p.mode_label, ZERO) + p.amount
+        counts[p.mode_label] = counts.get(p.mode_label, 0) + 1
+    statuses = dict(
+        Order.objects.filter(order_date__gte=month_start, order_date__lte=today)
+        .values_list("status")
+        .annotate(n=Count("id"))
+    )
+    return {
+        "date_from": month_start.isoformat(),
+        "date_from_bs": bs_string(month_start),
+        "payment_modes": [
+            {"mode": mode, "amount": _money(amount), "count": counts[mode]}
+            for mode, amount in sorted(by_mode.items(), key=lambda kv: -kv[1])
+        ],
+        "orders_by_status": [
+            {"status": s.value, "label": s.label, "count": statuses.get(s.value, 0)}
+            for s in OrderStatus
+        ],
+        "dues_by_age": [
+            {
+                "label": label,
+                "amount": _money(sum((o.buckets[label] for o in outstanding.values()), ZERO)),
+            }
+            for label, _ in AGING_BUCKETS
+        ],
+    }
+
+
+class DashboardTrendView(APIView):
+    """Billed and collected over time for the dashboard chart (owner)."""
+
+    required_perms = Perm.REPORTS_ALL
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("period", str, enum=list(dashboard.TREND_PERIODS), default="weeks")
+        ],
+        responses=OpenApiTypes.OBJECT,
+    )
+    def get(self, request):
+        period = request.query_params.get("period", "weeks")
+        if period not in dashboard.TREND_PERIODS:
+            period = "weeks"
+        return Response(dashboard.billed_and_collected(period, local_today()))
+
+
+class NavCountsView(APIView):
+    """Small numbers beside sidebar items (open orders, low-stock items) and for
+    the bell (1 when backups need attention). Each is sent only to users who can
+    open that page."""
+
+    required_perms = AUTHENTICATED
+
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    def get(self, request):
+        held = permissions_for(request.user)
+        data: dict[str, int] = {}
+        if Perm.ORDERS_VIEW in held:
+            data["orders_open"] = Order.objects.filter(
+                status__in=[OrderStatus.CONFIRMED, OrderStatus.IN_PRODUCTION, OrderStatus.READY]
+            ).count()
+        if Perm.INVENTORY_VIEW in held:
+            data["low_stock"] = StockItem.objects.filter(
+                Q(is_active=True), Q(low_stock_level__gt=0), Q(on_hand__lt=F("low_stock_level"))
+            ).count()
+        if Perm.SYSTEM_BACKUP in held:
+            from apps.system.selectors import backup_status
+
+            data["backup_stale"] = int(backup_status()["is_stale"])
         return Response(data)
 
 

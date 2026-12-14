@@ -15,6 +15,7 @@ import {
   type Icon,
 } from '@tabler/icons-react';
 
+import type { NavCounts } from '@/api/types';
 import { Perm, type PermName } from '@/lib/permissions';
 
 export interface NavItem {
@@ -25,6 +26,8 @@ export interface NavItem {
   perms: PermName[];
   /** Match only the exact path (for "/"). */
   end?: boolean;
+  /** Show this count from /nav-counts/ beside the item (hidden when 0). */
+  count?: keyof NavCounts;
 }
 
 export interface NavSection {
@@ -39,7 +42,13 @@ export const NAV: NavSection[] = [
   {
     label: 'Work',
     items: [
-      { label: 'Orders', to: '/orders', icon: IconClipboardList, perms: [Perm.ORDERS_VIEW] },
+      {
+        label: 'Orders',
+        to: '/orders',
+        icon: IconClipboardList,
+        perms: [Perm.ORDERS_VIEW],
+        count: 'orders_open',
+      },
       {
         label: 'Production',
         to: '/production',
@@ -65,6 +74,7 @@ export const NAV: NavSection[] = [
         to: '/inventory',
         icon: IconBuildingWarehouse,
         perms: [Perm.INVENTORY_VIEW],
+        count: 'low_stock',
       },
       {
         label: 'Purchases',
@@ -95,18 +105,22 @@ export const NAV: NavSection[] = [
         icon: IconChartBar,
         perms: [Perm.REPORTS_ALL, Perm.REPORTS_DAILY_SALES, Perm.REPORTS_OWN_PRODUCTION],
       },
-      {
-        label: 'Settings',
-        to: '/settings',
-        icon: IconSettings,
-        perms: [
-          Perm.SETTINGS_MANAGE,
-          Perm.CATALOG_MANAGE,
-          Perm.USERS_MANAGE,
-          Perm.AUDIT_VIEW,
-          Perm.SYSTEM_BACKUP,
-        ],
-      },
+    ],
+  },
+];
+
+/** Pinned to the bottom of the sidebar. */
+export const NAV_FOOTER: NavItem[] = [
+  {
+    label: 'Settings',
+    to: '/settings',
+    icon: IconSettings,
+    perms: [
+      Perm.SETTINGS_MANAGE,
+      Perm.CATALOG_MANAGE,
+      Perm.USERS_MANAGE,
+      Perm.AUDIT_VIEW,
+      Perm.SYSTEM_BACKUP,
     ],
   },
 ];

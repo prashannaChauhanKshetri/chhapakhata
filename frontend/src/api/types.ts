@@ -106,6 +106,26 @@ export interface ReportInfo {
 }
 
 /** Dashboard payload; sections appear only when the user may see them. */
+/** Billed and collected per week or BS month, for the dashboard chart. */
+export interface DashboardTrend {
+  period: 'weeks' | 'months' | 'year';
+  points: {
+    label: string;
+    date_from: string;
+    date_to: string;
+    billed: number;
+    collected: number;
+  }[];
+}
+
+/** Numbers beside sidebar items; a key is missing when the user cannot open that page. */
+export interface NavCounts {
+  orders_open?: number;
+  low_stock?: number;
+  /** 1 when the last good backup is too old (owner). */
+  backup_stale?: number;
+}
+
 export interface Dashboard {
   date: string;
   date_bs: string;
@@ -120,6 +140,28 @@ export interface Dashboard {
   ready_orders?: { id: number; order_no: string; customer: string; phone: string; total: string }[];
   dues?: { total: string; customers: number; over_90_days: string };
   sales_trend?: { date: string; date_bs: string; total: number }[];
+  /** This BS month so far (owner): the dashboard donuts. */
+  month?: {
+    date_from: string;
+    date_from_bs: string;
+    payment_modes: { mode: string; amount: string; count: number }[];
+    orders_by_status: { status: string; label: string; count: number }[];
+    dues_by_age: { label: string; amount: string }[];
+    /** Invoiced this month to date, and over the same days of last month. */
+    sales: string;
+    sales_previous: string;
+    previous_month: string;
+    collected: string;
+    daily: { date: string; date_bs: string; sales: number; collected: number }[];
+    /** Stock on hand at each item's latest buying rate. */
+    stock_value: {
+      total: string;
+      items: number;
+      unpriced_items: number;
+      by_kind: { kind: string; label: string; value: string }[];
+    };
+  };
+  payments_last_2_days?: string;
   backup?: {
     last_run_at: string | null;
     last_run_status: string | null;
