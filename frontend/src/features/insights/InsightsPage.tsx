@@ -1,15 +1,4 @@
-import { BarChart } from '@mantine/charts';
-import {
-  Anchor,
-  Box,
-  Grid,
-  Group,
-  SegmentedControl,
-  SimpleGrid,
-  Stack,
-  Table,
-  Text,
-} from '@mantine/core';
+import { Group, SimpleGrid, Stack, Text } from '@mantine/core';
 import {
   IconCash,
   IconClipboardList,
@@ -21,11 +10,11 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
 import { apiGet } from '@/api/http';
 import type { Insights } from '@/api/types';
 import { BarList } from '@/components/BarList';
+import chartClasses from '@/components/Charts.module.css';
 import { PageHeader } from '@/components/PageHeader';
 import {
   PeriodPicker,
@@ -36,19 +25,16 @@ import {
 import { QueryError } from '@/components/QueryError';
 import { SectionCard } from '@/components/SectionCard';
 import { StatCard } from '@/components/StatCard';
-import {
-  formatAmount,
-  formatNPR,
-  formatNPRCompact,
-  formatQty,
-  plural,
-  toNumber,
-} from '@/lib/format';
+import { useTracksProduction } from '@/features/orders/useCatalog';
+import { formatNPR, formatNPRCompact, formatQty, plural, toNumber } from '@/lib/format';
 
-// Two series on one money axis. Validated as a pair (lightness, chroma, colour-blind
-// separation, contrast); kept apart from the amber/red used for warnings.
-const WORK_COLOR = '#3B5BDB';
-const PAID_COLOR = '#0CA678';
+import {
+  BusiestDaysCard,
+  DuesCards,
+  PaymentModesCard,
+  TrendCard,
+  YearOnYearCard,
+} from './InsightsCharts';
 
 /** Share as a percentage, never showing a real amount as "0%". */
 function share(part: number, whole: number): string {
@@ -57,97 +43,10 @@ function share(part: number, whole: number): string {
   return pct < 0.1 ? 'under 0.1%' : `${formatQty(Math.round(pct * 10) / 10)}%`;
 }
 
-function compact(value: number): string {
-  if (value >= 1e5) return `${(value / 1e5).toFixed(1).replace(/\.0$/, '')}L`;
-  if (value >= 1e3) return `${Math.round(value / 1e3)}K`;
-  return String(value);
-}
-
 function hours(value: number | null): string {
   if (value === null) return '—';
   if (value < 24) return `${formatQty(value)} h`;
   return `${formatQty(Math.round((value / 24) * 10) / 10)} days`;
-}
-
-function TrendCard({ data }: { data: Insights }) {
-  const { t } = useTranslation();
-  const [view, setView] = useState<'chart' | 'table'>('chart');
-  return (
-    <SectionCard
-      title={
-        <div>
-          <Text fw={600}>{t('Work done and money collected')}</Text>
-          <Text size="sm" c="dimmed">
-            {data.granularity === 'day' ? t('Per day') : t('Per BS month')}
-          </Text>
-        </div>
-      }
-      actions={
-        <SegmentedControl
-          size="xs"
-          value={view}
-          onChange={(v) => setView(v as 'chart' | 'table')}
-          data={[
-            { value: 'chart', label: t('Chart') },
-            { value: 'table', label: t('Table') },
-          ]}
-          aria-label={t('Show as chart or table')}
-        />
-      }
-    >
-      {view === 'chart' ? (
-        <BarChart
-          h={260}
-          data={data.trend}
-          dataKey="label"
-          series={[
-            { name: 'work_done', label: t('Work done'), color: WORK_COLOR },
-            { name: 'collected', label: t('Collected'), color: PAID_COLOR },
-          ]}
-          withLegend
-          legendProps={{ verticalAlign: 'top', height: 32 }}
-          maxBarWidth={18}
-          barProps={{ radius: [4, 4, 0, 0] }}
-          barChartProps={{ barGap: 2, barCategoryGap: '24%' }}
-          gridAxis="y"
-          strokeDasharray="0"
-          gridColor="slate.2"
-          textColor="slate.5"
-          tickLine="none"
-          valueFormatter={(v) => formatNPR(v)}
-          yAxisProps={{ tickFormatter: compact, width: 44 }}
-          xAxisProps={{ interval: 'preserveStartEnd', minTickGap: 16 }}
-          tooltipAnimationDuration={120}
-          tooltipProps={{ cursor: { fill: 'rgba(148, 163, 184, 0.12)' } }}
-        />
-      ) : (
-        <Box mah={280} style={{ overflowY: 'auto' }}>
-          <Table highlightOnHover stickyHeader>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('Period')}</Table.Th>
-                <Table.Th ta="right">{t('Work done')}</Table.Th>
-                <Table.Th ta="right">{t('Collected')}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {data.trend.map((p) => (
-                <Table.Tr key={p.date_from}>
-                  <Table.Td>{p.label}</Table.Td>
-                  <Table.Td ta="right" className="num">
-                    {formatAmount(p.work_done)}
-                  </Table.Td>
-                  <Table.Td ta="right" className="num">
-                    {formatAmount(p.collected)}
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Box>
-      )}
-    </SectionCard>
-  );
 }
 
 export default function InsightsPage() {
@@ -166,28 +65,31 @@ export default function InsightsPage() {
   const s = data?.summary;
   const p = data?.production;
   const loading = !data;
+  const tracks = useTracksProduction();
 
   return (
     <>
       <PageHeader
         title={t('Insights')}
-        description={t(
-          'How the shop did over a period: sales, money in, customers, dues and production.',
-        )}
+        description={
+          tracks
+            ? t('How the shop did over a period: sales, money in, customers, dues and production.')
+            : t('How the shop did over a period: sales, money in, customers and dues.')
+        }
         actions={<PeriodPicker value={period} onChange={setPeriod} allowAll={false} />}
       />
       {error ? (
         <QueryError error={error} onRetry={() => void refetch()} />
       ) : (
         <Stack gap="lg" style={{ opacity: isFetching && data ? 0.7 : 1 }}>
-          <SimpleGrid cols={{ base: 2, md: 3 }} spacing="sm">
+          <SimpleGrid cols={{ base: 2, md: 3 }} spacing="md">
             <StatCard
               label={t('Work done')}
               loading={loading}
               value={formatNPRCompact(s?.work_done)}
               hint={plural(s?.orders ?? 0, t('order'))}
               icon={<IconClipboardList size={18} />}
-              accent="blue"
+              accent="orange"
             />
             <StatCard
               label={t('Collected')}
@@ -237,144 +139,84 @@ export default function InsightsPage() {
 
           {data && <TrendCard data={data} />}
 
-          <Grid gap="lg">
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <SectionCard title={t('Best-selling items')}>
-                <BarList
-                  empty={t('No orders in this period')}
-                  rows={(data?.top_items ?? []).map((i) => ({
-                    key: i.name,
-                    label: i.name,
-                    value: toNumber(i.amount),
-                    display: formatNPR(i.amount),
-                    hint:
-                      toNumber(i.sqft) > 0
-                        ? `${formatQty(i.sqft)} sq ft · ${plural(i.orders, t('order'))}`
-                        : `${plural(i.pieces, t('piece'))} · ${plural(i.orders, t('order'))}`,
-                  }))}
-                />
-              </SectionCard>
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <SectionCard title={t('Top customers')}>
-                <BarList
-                  empty={t('No orders in this period')}
-                  rows={(data?.top_customers ?? []).map((c) => ({
-                    key: c.customer_id,
-                    label: c.name,
-                    value: toNumber(c.amount),
-                    display: formatNPR(c.amount),
-                    hint: plural(c.orders, t('order')),
-                    to: `/customers/${c.customer_id}`,
-                  }))}
-                />
-              </SectionCard>
-            </Grid.Col>
+          {data && (
+            <div className={chartClasses.pair}>
+              <PaymentModesCard data={data} />
+              {data.granularity === 'day' ? <BusiestDaysCard data={data} /> : <YearOnYearCard />}
+            </div>
+          )}
+          {data?.granularity === 'day' && <YearOnYearCard />}
 
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <SectionCard
-                title={
-                  <div>
-                    <Text fw={600}>{t('Dues by age')}</Text>
-                    <Text size="sm" c="dimmed">
-                      {t('Total due {{amount}} on {{date}} BS', {
-                        amount: formatNPR(data?.dues_total),
-                        date: data?.date_to_bs ?? '',
-                      })}
-                    </Text>
-                  </div>
-                }
-                actions={
-                  <Anchor component={Link} to="/ledger/balances" size="sm">
-                    {t('Customer balances')}
-                  </Anchor>
-                }
-              >
-                <BarList
-                  empty={t('Nobody owes the shop money')}
-                  rows={(data?.aging ?? []).map((a) => ({
-                    key: a.label,
-                    label: t('{{label}} days', { label: a.label }),
-                    value: toNumber(a.amount),
-                    display: formatNPR(a.amount),
-                  }))}
+          <div className={chartClasses.pair}>
+            <SectionCard
+              title={t('Best-selling items')}
+              description={t('By money, in this period')}
+            >
+              <BarList
+                empty={t('No orders in this period')}
+                rows={(data?.top_items ?? []).map((i) => ({
+                  key: i.name,
+                  label: i.name,
+                  value: toNumber(i.amount),
+                  display: formatNPR(i.amount),
+                  hint:
+                    toNumber(i.sqft) > 0
+                      ? `${formatQty(i.sqft)} sq ft, ${plural(i.orders, t('order'))}`
+                      : `${plural(i.pieces, t('piece'))}, ${plural(i.orders, t('order'))}`,
+                }))}
+              />
+            </SectionCard>
+            <SectionCard
+              title={t('Top customers')}
+              description={t('Work done for them in this period')}
+            >
+              <BarList
+                empty={t('No orders in this period')}
+                rows={(data?.top_customers ?? []).map((c) => ({
+                  key: c.customer_id,
+                  label: c.name,
+                  value: toNumber(c.amount),
+                  display: formatNPR(c.amount),
+                  hint: plural(c.orders, t('order')),
+                  to: `/customers/${c.customer_id}`,
+                }))}
+              />
+            </SectionCard>
+          </div>
+
+          {data && (
+            <div className={chartClasses.pair}>
+              <DuesCards data={data} />
+            </div>
+          )}
+
+          {tracks && (
+            <SectionCard title={t('Production')}>
+              <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }} spacing="md">
+                <Figure label={t('Jobs finished')} value={p?.jobs_finished ?? '—'} />
+                <Figure
+                  label={t('On time')}
+                  value={p?.on_time_percent != null ? `${formatQty(p.on_time_percent)}%` : '—'}
+                  tone={p?.on_time_percent != null && p.on_time_percent < 80 ? 'warn' : undefined}
                 />
-                {(data?.top_dues.length ?? 0) > 0 && (
-                  <Table mt="md" verticalSpacing={6} fz="sm">
-                    <Table.Thead>
-                      <Table.Tr>
-                        <Table.Th>{t('Owes the most')}</Table.Th>
-                        <Table.Th>{t('Oldest due (BS)')}</Table.Th>
-                        <Table.Th ta="right">{t('Balance')}</Table.Th>
-                      </Table.Tr>
-                    </Table.Thead>
-                    <Table.Tbody>
-                      {data?.top_dues.map((d) => (
-                        <Table.Tr key={d.customer_id}>
-                          <Table.Td>
-                            <Anchor component={Link} to={`/customers/${d.customer_id}`} size="sm">
-                              {d.name}
-                            </Anchor>
-                          </Table.Td>
-                          <Table.Td c="dimmed" style={{ whiteSpace: 'nowrap' }}>
-                            {d.oldest_due_date_bs ?? '—'}
-                          </Table.Td>
-                          <Table.Td ta="right" className="num">
-                            {formatAmount(d.balance)}
-                          </Table.Td>
-                        </Table.Tr>
-                      ))}
-                    </Table.Tbody>
-                  </Table>
-                )}
-              </SectionCard>
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <Stack gap="lg">
-                <SectionCard title={t('Money in by payment mode')}>
-                  <BarList
-                    empty={t('No payments in this period')}
-                    rows={(data?.payment_modes ?? []).map((m) => ({
-                      key: m.mode,
-                      label: m.mode,
-                      value: toNumber(m.amount),
-                      display: formatNPR(m.amount),
-                      hint: plural(m.count, t('payment')),
-                    }))}
-                  />
-                </SectionCard>
-                <SectionCard title={t('Production')}>
-                  <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="md">
-                    <Figure label={t('Jobs finished')} value={p?.jobs_finished ?? '—'} />
-                    <Figure
-                      label={t('On time')}
-                      value={p?.on_time_percent != null ? `${formatQty(p.on_time_percent)}%` : '—'}
-                      tone={
-                        p?.on_time_percent != null && p.on_time_percent < 80 ? 'warn' : undefined
-                      }
-                    />
-                    <Figure
-                      label={t('Order to ready')}
-                      value={hours(p?.average_turnaround_hours ?? null)}
-                    />
-                    <Figure label={t('Open jobs')} value={p?.open_jobs ?? '—'} />
-                    <Figure
-                      label={t('Material used')}
-                      value={p ? `${formatQty(p.material_used)} sq ft` : '—'}
-                    />
-                    <Figure
-                      label={t('Wastage')}
-                      value={p?.wastage_percent != null ? `${formatQty(p.wastage_percent)}%` : '—'}
-                      hint={p ? `${formatQty(p.material_wasted)} sq ft` : undefined}
-                      tone={
-                        p?.wastage_percent != null && p.wastage_percent > 10 ? 'warn' : undefined
-                      }
-                    />
-                  </SimpleGrid>
-                </SectionCard>
-              </Stack>
-            </Grid.Col>
-          </Grid>
+                <Figure
+                  label={t('Order to ready')}
+                  value={hours(p?.average_turnaround_hours ?? null)}
+                />
+                <Figure label={t('Open jobs')} value={p?.open_jobs ?? '—'} />
+                <Figure
+                  label={t('Material used')}
+                  value={p ? `${formatQty(p.material_used)} sq ft` : '—'}
+                />
+                <Figure
+                  label={t('Wastage')}
+                  value={p?.wastage_percent != null ? `${formatQty(p.wastage_percent)}%` : '—'}
+                  hint={p ? `${formatQty(p.material_wasted)} sq ft` : undefined}
+                  tone={p?.wastage_percent != null && p.wastage_percent > 10 ? 'warn' : undefined}
+                />
+              </SimpleGrid>
+            </SectionCard>
+          )}
         </Stack>
       )}
     </>

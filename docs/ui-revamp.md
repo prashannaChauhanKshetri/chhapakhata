@@ -15,7 +15,11 @@ their production cards and the Production page; nothing was removed for them.
 | Look and feel (colours, font, cards) | Done |
 | Sidebar and top bar | Done |
 | Dashboard | Done |
-| Orders, Customers, Money, Stock, Staff, Insights, Reports, Settings | Next, one section at a time, following the Figma screens |
+| Orders, Customers, Money (invoices, payments, ledger) | Done |
+| Stock (inventory, stock item, purchases) | Done |
+| Staff (attendance, salary, staff list) | Done |
+| Insights, Reports (list and each report) | Done |
+| Settings (shop, users, backups) | Done |
 
 ## Look and feel
 
@@ -108,10 +112,121 @@ their own printing, low stock, dues to follow up, recent payments) in the new ca
 The month and trend figures are in `backend/apps/reports/dashboard.py`, with tests in
 `backend/apps/reports/tests/test_insights.py`.
 
+## Charts on list pages
+
+Most list pages now open with a few figures and one or two charts above the list, as in
+Figma. They show only on screens 768 px wide or more; on a phone the list comes first,
+as before. All of them are read from the existing list endpoints (up to 2,000 rows), so
+no server change was needed.
+
+## Orders
+
+- **Above the list:** orders this month by status (donut) and orders per day for the
+  last two weeks (bars; hover shows "Friday, 27 Mangsir").
+- **List:** the status tabs come first, then the search box. In shops without
+  production tracking a **Payment** column shows *Paid*, *Part paid*, *Unpaid* or *Not
+  billed* (quotations and cancelled orders). Delivered orders read "Delivered" in the
+  deliver-by column.
+- **Order page:** each item's description sits on its own grey line. A new **History**
+  card lists, newest first, when the order was taken, confirmed, billed, paid, delivered
+  or cancelled. Payments read "receipt, then mode and date", with the amount in green.
+
+## Customers
+
+- **Above the list:** number of customers (and new this month), how much they owe you,
+  advances held, dues by age, and new customers per month.
+- **List:** tabs *All*, *Owe you*, *No dues*. An advance shows in green with the word
+  "Advance". The Excel import/export button sits beside *New customer*.
+- **Customer page:** "Customer since …", a **Work for them** chart (orders per BS month)
+  and their **Last rates**. Orders are paged ten at a time.
+
+## Money
+
+- **Invoices:** billed this month, received this month, still owed; who was billed the
+  most (donut); billed against received for six months. A *Type* column shows *Tax
+  invoice* or *Bill*.
+- **Invoice page:** laid out like the printed bill: logo, shop name, address and PAN,
+  "Tax invoice" in orange, bill-to and order, items, totals, amount in words and a
+  signature line. The balance card has a green bar for how much is paid.
+- **Payments:** today, this month and cash today; money in per day for two weeks; a
+  donut by payment mode. The mode filter is now a row of buttons.
+- **Ledger:** a chart of how the balance moved in the period (opening, sales, payments,
+  closing) and, for the owner, how much customers owed at the end of each month.
+
+## Stock
+
+- **Inventory:** items and groups, items low or out, stock value at buying price; stock
+  value by group (donut); the items closest to running out.
+- **Stock item:** a 30-day chart of how much was on hand, with the alert level drawn
+  across it.
+- **Purchases:** bought this month and over six months, suppliers used; bought by
+  supplier (donut) and per month (bars).
+- **New purchase:** the items are in their own card, and a summary card on the right
+  holds the bill total, notes and *Save purchase* ("Stock goes up as soon as you save").
+
+## Staff
+
+- **Attendance:** the day card and **Who came in today** sit side by side. Each worker
+  has a round badge with their initials (tap it for their whole month), and a *Locked*
+  tag when the month is paid. Below them: **Team attendance** (share of days present,
+  per worker) and **Days absent by month** for six months. The register ends with the
+  month so far, e.g. "So far: 3 absent days, 2 Saturdays worked".
+- **Salary:** the month with its number of days and Saturdays off; three figures (to
+  pay, paid, advances given); a donut of the month's salary (paid, still to pay,
+  advances) and net pay per month. The table shows the money taken off for absent days
+  and added for Saturdays, advances in red, a **Total** row, and a **Pay** button once
+  the month has ended (the ⋯ menu still has every action). A card at the end explains
+  how net pay is worked out.
+
+## Insights
+
+- Work done and money collected per day in orange and teal, with the BS day under each
+  bar and the full date on hover; it can still show a table.
+- **Money in by payment mode** (donut), **Busiest days** (average work done per
+  weekday), and **This year and last year** (work done per BS month, fiscal year against
+  fiscal year).
+- Best-selling items and top customers use orange bars.
+- **Dues by age** is a donut, with **Owes the most** beside it.
+- The **Production** figures show only for shops that track production.
+
+## Reports
+
+- The list is two columns. Each report has a coloured icon, a small sketch of what it
+  shows, "Print, PDF or Excel" and an *Open report* button.
+- Daily sales and pending dues take the day as Miti or AD, with arrows for the day
+  before and after. The figures at the top use the same cards as the rest of the app.
+  The buttons read *Print* and *Download Excel*.
+
+## Settings
+
+- **Shop** is in two columns: shop details, bills and quotations, and print layout on
+  the left; tax and pricing, work tracking and document numbers on the right. On/off
+  settings show the switch at the right of the row. Work tracking says in words what
+  happens when production tracking is on or off.
+- **Users:** a card for each role explains what it can open. Owner is orange, Admin
+  (Finance) blue.
+- **Backups:** the backup card shows a green tick when the last backup worked, an amber
+  warning when it did not.
+
+## What Figma shows that needs the server (left out for now)
+
+These are in the designs but need data the app does not send yet, so they were left out
+rather than guessed:
+
+- Paid or part-paid status on each invoice in the invoice list.
+- What the shop owes each supplier, and whether a purchase is paid.
+- A cash book with expenses on the Day book (the ledger list stays as it is).
+- "Days left" for each stock item (we show the items closest to running out instead).
+- Number of orders and last order date for each customer in the customer list.
+- Dues by age for one customer on the customer page.
+- Orders by status and sales by item group on Insights for any chosen period.
+- A printable salary sheet for the whole month.
+
 ## Not changed
 
 - No data, permission or billing rule changed. Only what the screens show changed, plus
-  the three read-only additions above.
+  the three read-only additions above. Nothing after the dashboard needed a server
+  change.
 - Printed bills and statements keep their own layout.
 - The PNG app icons (Home Screen icons) still show the old dark tile; they will be
   redrawn from the new orange mark.
@@ -120,7 +235,7 @@ The month and trend figures are in `backend/apps/reports/dashboard.py`, with tes
 
 From OM Traders (14 Dec 2026):
 - **Merge customers:** some customers were entered more than once under the same name.
-  The owner wants to merge them himself, so this needs a screen for him to use.
+  The owner wants to merge them from the app, so this needs a screen for it.
 - **Delete customers:** remove some customers altogether. Customers with bills or
   payments cannot simply disappear, because invoices must stay. They would be hidden
   instead.

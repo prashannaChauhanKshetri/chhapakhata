@@ -23,7 +23,7 @@ const STATUS_COLOR: Record<string, string> = {
 };
 
 /** Short names for kinds of stock, to fit beside a donut. */
-const KIND_LABEL: Record<string, string> = {
+export const KIND_LABEL: Record<string, string> = {
   roll_media: 'Flex and vinyl',
   ink: 'Ink',
   eyelets: 'Eyelets',

@@ -9,13 +9,14 @@ import {
   Select,
   Stack,
   Text,
+  Textarea,
   TextInput,
   Tooltip,
 } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
-import { IconBuildingStore, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconBuildingStore, IconCheck, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -179,171 +180,208 @@ export default function PurchaseFormPage() {
     <>
       <PageHeader
         back={{ to: '/purchases', label: t('Purchases') }}
-        title={t('Record purchase')}
+        title={t('New purchase')}
         description={t('Enter what the supplier bill says. Stock increases as soon as you save.')}
       />
       <form onSubmit={submit} noValidate>
-        <Stack gap="lg">
-          <Card>
-            <Grid gap="sm">
-              <Grid.Col span={{ base: 12, md: 5 }}>
-                <Group gap="xs" align="flex-end" wrap="nowrap">
-                  <Select
-                    style={{ flex: 1 }}
-                    label={t('Supplier')}
-                    searchable
-                    data={suppliers.map((s) => ({ value: String(s.id), label: s.name }))}
-                    {...form.getInputProps('supplier')}
-                  />
-                  <Tooltip label={t('New supplier')}>
-                    <ActionIcon
-                      variant="default"
-                      size={36}
-                      onClick={addSupplier}
-                      aria-label={t('New supplier')}
-                    >
-                      <IconBuildingStore size={18} />
-                    </ActionIcon>
-                  </Tooltip>
-                </Group>
-              </Grid.Col>
-              <Grid.Col span={{ base: 6, md: 3 }}>
-                <DatePickerInput
-                  label={t('Bill date')}
-                  valueFormat="D MMM YYYY"
-                  maxDate={todayISO()}
-                  {...form.getInputProps('purchase_date')}
-                />
-              </Grid.Col>
-              <Grid.Col span={{ base: 6, md: 4 }}>
-                <TextInput label={t('Supplier bill no.')} {...form.getInputProps('bill_no')} />
-              </Grid.Col>
-            </Grid>
-          </Card>
-
-          <Stack gap="sm">
-            {form.values.lines.map((line, i) => {
-              const item = items.find((x) => String(x.id) === line.stock_item);
-              const sqft =
-                toNumber(line.roll_count) *
-                toNumber(line.roll_width_ft) *
-                toNumber(line.roll_length_ft);
-              return (
-                <Paper key={line.key} withBorder radius="md" p="md">
-                  <Grid gap="sm" align="flex-end">
-                    <Grid.Col span={{ base: 12, md: 4 }}>
+        <Grid gap="lg">
+          <Grid.Col span={{ base: 12, lg: 8 }}>
+            <Stack gap="lg">
+              <Card>
+                <Grid gap="sm">
+                  <Grid.Col span={{ base: 12, md: 5 }}>
+                    <Group gap="xs" align="flex-end" wrap="nowrap">
                       <Select
-                        label={t('Item')}
+                        style={{ flex: 1 }}
+                        label={t('Supplier')}
                         searchable
-                        data={items.map((x) => ({
-                          value: String(x.id),
-                          label: `${x.name} (${x.unit_label})`,
-                        }))}
-                        {...form.getInputProps(`lines.${i}.stock_item`)}
+                        data={suppliers.map((s) => ({ value: String(s.id), label: s.name }))}
+                        {...form.getInputProps('supplier')}
                       />
-                    </Grid.Col>
-                    {item?.is_roll_media ? (
-                      <>
-                        <Grid.Col span={{ base: 4, md: 2 }}>
-                          <NumberInput
-                            label={t('Rolls')}
-                            min={1}
-                            allowDecimal={false}
-                            {...form.getInputProps(`lines.${i}.roll_count`)}
-                          />
-                        </Grid.Col>
-                        <Grid.Col span={{ base: 4, md: 2 }}>
-                          <NumberInput
-                            label={t('Width ft')}
-                            min={0}
-                            decimalScale={2}
-                            {...form.getInputProps(`lines.${i}.roll_width_ft`)}
-                          />
-                        </Grid.Col>
-                        <Grid.Col span={{ base: 4, md: 2 }}>
-                          <NumberInput
-                            label={t('Length ft')}
-                            min={0}
-                            decimalScale={2}
-                            {...form.getInputProps(`lines.${i}.roll_length_ft`)}
-                          />
-                        </Grid.Col>
-                      </>
-                    ) : (
-                      <Grid.Col span={{ base: 12, md: 6 }}>
-                        <NumberInput
-                          label={
-                            item
-                              ? t('Quantity ({{unit}})', { unit: item.unit_label })
-                              : t('Quantity')
-                          }
-                          min={0}
-                          decimalScale={2}
-                          {...form.getInputProps(`lines.${i}.quantity`)}
-                        />
-                      </Grid.Col>
-                    )}
-                    <Grid.Col span={{ base: 10, md: 'auto' }}>
-                      <NumberInput
-                        label={t('Amount (Rs)')}
-                        min={0}
-                        decimalScale={2}
-                        thousandSeparator=","
-                        {...form.getInputProps(`lines.${i}.amount`)}
-                      />
-                    </Grid.Col>
-                    <Grid.Col span={{ base: 2, md: 'content' }}>
-                      <ActionIcon
-                        color="red"
-                        size={36}
-                        disabled={form.values.lines.length === 1}
-                        onClick={() => form.removeListItem('lines', i)}
-                        aria-label={t('Remove line')}
-                      >
-                        <IconTrash size={16} />
-                      </ActionIcon>
-                    </Grid.Col>
-                  </Grid>
-                  {item?.is_roll_media && sqft > 0 && (
-                    <Text size="xs" c="dimmed" mt={6}>
-                      {t('{{sqft}} sq ft in total', { sqft: formatQty(sqft) })}
-                      {toNumber(line.amount) > 0
-                        ? ` · Rs ${formatQty(toNumber(line.amount) / sqft)} per sq ft`
-                        : ''}
-                    </Text>
-                  )}
-                </Paper>
-              );
-            })}
-            <Button
-              variant="default"
-              w="fit-content"
-              leftSection={<IconPlus size={16} />}
-              onClick={() => form.insertListItem('lines', emptyLine())}
-            >
-              {t('Add line')}
-            </Button>
-          </Stack>
+                      <Tooltip label={t('New supplier')}>
+                        <ActionIcon
+                          variant="default"
+                          size={36}
+                          onClick={addSupplier}
+                          aria-label={t('New supplier')}
+                        >
+                          <IconBuildingStore size={18} />
+                        </ActionIcon>
+                      </Tooltip>
+                    </Group>
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 6, md: 3 }}>
+                    <DatePickerInput
+                      label={t('Bill date')}
+                      valueFormat="D MMM YYYY"
+                      maxDate={todayISO()}
+                      {...form.getInputProps('purchase_date')}
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 6, md: 4 }}>
+                    <TextInput label={t('Supplier bill no.')} {...form.getInputProps('bill_no')} />
+                  </Grid.Col>
+                </Grid>
+              </Card>
 
-          <Card>
-            <Group justify="space-between" wrap="wrap" gap="sm">
-              <TextInput
-                placeholder={t('Notes (optional)')}
-                style={{ flex: '1 1 260px' }}
-                {...form.getInputProps('notes')}
-                aria-label={t('Notes')}
-              />
-              <Group gap="lg">
-                <Text fw={600}>
-                  {t('Bill total')} {formatNPR(total)}
+              <Card>
+                <Text fw={600} size="lg" mb="sm">
+                  {t('Items')}
                 </Text>
-                <Button type="submit" loading={busy}>
+                <Stack gap="sm">
+                  {form.values.lines.map((line, i) => {
+                    const item = items.find((x) => String(x.id) === line.stock_item);
+                    const sqft =
+                      toNumber(line.roll_count) *
+                      toNumber(line.roll_width_ft) *
+                      toNumber(line.roll_length_ft);
+                    return (
+                      <Paper key={line.key} radius="md" p="md" bg="var(--ck-subtle)">
+                        <Grid gap="sm" align="flex-end">
+                          <Grid.Col span={{ base: 12, md: item?.is_roll_media ? 6 : 5 }}>
+                            <Select
+                              label={t('Item')}
+                              searchable
+                              data={items.map((x) => ({
+                                value: String(x.id),
+                                label: `${x.name} (${x.unit_label})`,
+                              }))}
+                              {...form.getInputProps(`lines.${i}.stock_item`)}
+                            />
+                          </Grid.Col>
+                          {item?.is_roll_media ? (
+                            <>
+                              <Grid.Col span={{ base: 4, md: 2 }}>
+                                <NumberInput
+                                  label={t('Rolls')}
+                                  min={1}
+                                  allowDecimal={false}
+                                  {...form.getInputProps(`lines.${i}.roll_count`)}
+                                />
+                              </Grid.Col>
+                              <Grid.Col span={{ base: 4, md: 2 }}>
+                                <NumberInput
+                                  label={t('Width ft')}
+                                  min={0}
+                                  decimalScale={2}
+                                  {...form.getInputProps(`lines.${i}.roll_width_ft`)}
+                                />
+                              </Grid.Col>
+                              <Grid.Col span={{ base: 4, md: 2 }}>
+                                <NumberInput
+                                  label={t('Length ft')}
+                                  min={0}
+                                  decimalScale={2}
+                                  {...form.getInputProps(`lines.${i}.roll_length_ft`)}
+                                />
+                              </Grid.Col>
+                            </>
+                          ) : (
+                            <Grid.Col span={{ base: 12, md: 3 }}>
+                              <NumberInput
+                                label={
+                                  item
+                                    ? t('Quantity ({{unit}})', { unit: item.unit_label })
+                                    : t('Quantity')
+                                }
+                                min={0}
+                                decimalScale={2}
+                                {...form.getInputProps(`lines.${i}.quantity`)}
+                              />
+                            </Grid.Col>
+                          )}
+                          <Grid.Col span={{ base: 10, md: 'auto' }}>
+                            <NumberInput
+                              label={t('Amount (Rs)')}
+                              min={0}
+                              decimalScale={2}
+                              thousandSeparator=","
+                              {...form.getInputProps(`lines.${i}.amount`)}
+                            />
+                          </Grid.Col>
+                          <Grid.Col span={{ base: 2, md: 'content' }}>
+                            <ActionIcon
+                              color="red"
+                              size={36}
+                              disabled={form.values.lines.length === 1}
+                              onClick={() => form.removeListItem('lines', i)}
+                              aria-label={t('Remove line')}
+                            >
+                              <IconTrash size={16} />
+                            </ActionIcon>
+                          </Grid.Col>
+                        </Grid>
+                        {item?.is_roll_media && sqft > 0 && (
+                          <Text size="xs" c="dimmed" mt={6}>
+                            {t('{{sqft}} sq ft in total', { sqft: formatQty(sqft) })}
+                            {toNumber(line.amount) > 0
+                              ? ` · Rs ${formatQty(toNumber(line.amount) / sqft)} per sq ft`
+                              : ''}
+                          </Text>
+                        )}
+                      </Paper>
+                    );
+                  })}
+                  <Button
+                    variant="default"
+                    w="fit-content"
+                    leftSection={<IconPlus size={16} />}
+                    onClick={() => form.insertListItem('lines', emptyLine())}
+                  >
+                    {t('Add another item')}
+                  </Button>
+                </Stack>
+              </Card>
+            </Stack>
+          </Grid.Col>
+
+          <Grid.Col span={{ base: 12, lg: 4 }}>
+            <Card style={{ position: 'sticky', top: 'calc(64px + var(--mantine-spacing-lg))' }}>
+              <Text fw={600} size="lg" mb="sm">
+                {t('Summary')}
+              </Text>
+              <Stack gap="xs">
+                <Group justify="space-between">
+                  <Text size="sm" c="dimmed">
+                    {t('Items')}
+                  </Text>
+                  <Text size="sm" className="num">
+                    {form.values.lines.filter((l) => l.stock_item).length}
+                  </Text>
+                </Group>
+                <Group
+                  justify="space-between"
+                  align="baseline"
+                  pt="xs"
+                  style={{ borderTop: '1px solid var(--ck-border)' }}
+                >
+                  <Text fw={600}>{t('Bill total')}</Text>
+                  <Text fw={600} fz={22} className="num">
+                    {formatNPR(total)}
+                  </Text>
+                </Group>
+                <Textarea
+                  label={t('Notes')}
+                  placeholder={t('Optional')}
+                  autosize
+                  minRows={2}
+                  {...form.getInputProps('notes')}
+                />
+                <Button
+                  type="submit"
+                  loading={busy}
+                  fullWidth
+                  leftSection={<IconCheck size={16} />}
+                >
                   {t('Save purchase')}
                 </Button>
-              </Group>
-            </Group>
-          </Card>
-        </Stack>
+                <Text size="xs" c="dimmed">
+                  {t('Stock goes up as soon as you save.')}
+                </Text>
+              </Stack>
+            </Card>
+          </Grid.Col>
+        </Grid>
       </form>
     </>
   );

@@ -18,9 +18,12 @@ import {
   IconDots,
   IconPrinter,
   IconArrowBackUp,
+  IconArrowDownRight,
+  IconCheck,
   IconPlus,
   IconTrash,
 } from '@tabler/icons-react';
+import { useMediaQuery } from '@mantine/hooks';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,16 +33,24 @@ import { api, unwrap } from '@/api/client';
 import { openFile } from '@/api/files';
 import { apiGet } from '@/api/http';
 import type { MonthSheet, Payroll } from '@/api/types';
+import chartClasses from '@/components/Charts.module.css';
 import { DataTable } from '@/components/DataTable';
 import { Money } from '@/components/Money';
 import { QueryError } from '@/components/QueryError';
 import { openReasonModal } from '@/components/ReasonModal';
+import { SectionCard } from '@/components/SectionCard';
 import { StatCard } from '@/components/StatCard';
 import { notifyError, notifySuccess } from '@/lib/forms';
-import { formatAmount, formatNPR, toNumber } from '@/lib/format';
+import { BS_MONTHS, formatAmount, formatNPR, toNumber } from '@/lib/format';
 
 import { openAttendanceCalendar } from './AttendanceCalendar';
+import { SalaryByMonthCard, SalaryMixCard } from './StaffCharts';
 import { openAdvanceForm, openPaySalary } from './StaffForms';
+import classes from './SalaryTab.module.css';
+
+/** "2083-08-07" → "7 Mangsir". */
+const bsDayMonth = (bs: string | null) =>
+  bs ? `${Number(bs.slice(8))} ${BS_MONTHS[Number(bs.slice(5, 7)) - 1] ?? ''}`.trim() : '';
 
 const monthParam = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}`;
 
@@ -190,6 +201,7 @@ function Breakdown({
 export function SalaryTab() {
   const { t } = useTranslation();
   const client = useQueryClient();
+  const wide = useMediaQuery('(min-width: 48em)');
   const [month, setMonth] = useState<string | null>(null); // null: this month
   const { data, error, refetch, isFetching } = useQuery({
     queryKey: ['staff', 'salary', month],
@@ -221,57 +233,91 @@ export function SalaryTab() {
 
   const rows = data?.rows ?? [];
   const unpaid = rows.filter((r) => !r.payment);
+  const advances = rows.reduce((sum, r) => sum + toNumber(r.advances_total), 0);
+  const advanceNames = rows.filter((r) => toNumber(r.advances_total)).map((r) => r.staff.name);
+  const monthDays = rows[0]?.days_in_month ?? 0;
+  let saturdays = 0;
+  if (data) {
+    for (
+      let d = new Date(`${data.start}T00:00:00`);
+      d <= new Date(`${data.end}T00:00:00`);
+      d.setDate(d.getDate() + 1)
+    ) {
+      if (d.getDay() === 6) saturdays += 1;
+    }
+  }
+  const payable = (r: MonthSheet) =>
+    !r.payment && (r.days_employed > 0 || r.days_ahead > 0 || toNumber(r.opening_balance) !== 0);
+  const sum = (pick: (r: MonthSheet) => number) => rows.reduce((n, r) => n + pick(r), 0);
   return (
     <Stack gap="md">
-      <Card>
-        <Group justify="space-between" wrap="nowrap">
-          <Tooltip label={data?.previous.label}>
-            <ActionIcon
-              variant="default"
-              size={36}
-              disabled={!data}
-              onClick={() => data && setMonth(monthParam(data.previous.year, data.previous.month))}
-              aria-label={t('Previous month')}
-            >
-              <IconChevronLeft size={18} />
-            </ActionIcon>
-          </Tooltip>
-          <div style={{ textAlign: 'center' }}>
-            <Text fw={600} size="lg">
-              {data?.label ?? '…'}
-            </Text>
-            <Text size="xs" c="dimmed">
-              {t('Salary month (BS)')}
-            </Text>
-          </div>
-          <Tooltip label={data?.next?.label ?? t('Not started yet')}>
-            <ActionIcon
-              variant="default"
-              size={36}
-              disabled={!data?.next}
-              onClick={() => data?.next && setMonth(monthParam(data.next.year, data.next.month))}
-              aria-label={t('Next month')}
-            >
-              <IconChevronRight size={18} />
-            </ActionIcon>
-          </Tooltip>
-        </Group>
-      </Card>
+      <Group gap="sm" wrap="nowrap">
+        <Tooltip label={data?.previous.label}>
+          <ActionIcon
+            variant="default"
+            size={36}
+            disabled={!data}
+            onClick={() => data && setMonth(monthParam(data.previous.year, data.previous.month))}
+            aria-label={t('Previous month')}
+          >
+            <IconChevronLeft size={18} />
+          </ActionIcon>
+        </Tooltip>
+        <Text fw={600} fz={22} miw={150} ta="center" className="num">
+          {data?.label ?? '…'}
+        </Text>
+        <Tooltip label={data?.next?.label ?? t('Not started yet')}>
+          <ActionIcon
+            variant="default"
+            size={36}
+            disabled={!data?.next}
+            onClick={() => data?.next && setMonth(monthParam(data.next.year, data.next.month))}
+            aria-label={t('Next month')}
+          >
+            <IconChevronRight size={18} />
+          </ActionIcon>
+        </Tooltip>
+        {data && (
+          <Text size="sm" c="dimmed" visibleFrom="xs">
+            {t('{{count}} days', { count: monthDays })},{' '}
+            {t('{{count}} Saturdays off', { count: saturdays })}
+          </Text>
+        )}
+      </Group>
 
-      <SimpleGrid cols={{ base: 2 }} spacing="sm">
+      <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="md">
         <StatCard
           label={t('To pay')}
           value={formatNPR(toNumber(data?.total_net) - toNumber(data?.total_paid))}
           hint={t('{{n}} not paid yet', { n: unpaid.length })}
           loading={!data}
+          icon={<IconCash size={18} />}
+          accent="orange"
         />
         <StatCard
           label={t('Paid')}
           value={formatNPR(data?.total_paid)}
           hint={t('{{n}} paid', { n: rows.length - unpaid.length })}
           loading={!data}
+          icon={<IconCheck size={18} />}
+          accent="green"
+        />
+        <StatCard
+          label={t('Advances given')}
+          value={formatNPR(advances)}
+          hint={advanceNames.length ? advanceNames.join(', ') : t('None this month')}
+          loading={!data}
+          icon={<IconArrowDownRight size={18} />}
+          accent="indigo"
         />
       </SimpleGrid>
+
+      {wide && data && rows.length > 0 && (
+        <div className={chartClasses.pair}>
+          <SalaryMixCard payroll={data} />
+          <SalaryByMonthCard payroll={data} />
+        </div>
+      )}
 
       {rows.some((r) => !r.payment && r.days_ahead > 0) && (
         <Text size="sm" c="dimmed">
@@ -302,6 +348,11 @@ export function SalaryTab() {
             {
               accessor: 'staff',
               title: t('Staff'),
+              footer: rows.length > 0 && (
+                <Text size="sm" fw={600}>
+                  {t('Total')}
+                </Text>
+              ),
               render: (r) => (
                 <div>
                   <Text size="sm" fw={500}>
@@ -327,21 +378,56 @@ export function SalaryTab() {
             },
             {
               accessor: 'monthly_salary',
-              title: t('Salary'),
+              title: t('Monthly salary'),
               textAlign: 'right',
               render: (r) => <Money value={r.monthly_salary} prefix={false} size="sm" />,
+              footer: rows.length > 0 && (
+                <Text size="sm" fw={600} className="num">
+                  {formatAmount(sum((r) => toNumber(r.monthly_salary)))}
+                </Text>
+              ),
             },
             {
               accessor: 'absent',
               title: t('Absent'),
               textAlign: 'right',
-              render: (r) => (r.absent_dates.length ? r.absent_dates.length : '—'),
+              render: (r) =>
+                r.absent_dates.length ? (
+                  <div>
+                    <Text size="sm">{t('{{count}} days', { count: r.absent_dates.length })}</Text>
+                    <Text size="xs" c="red.7" className="num">
+                      − {formatAmount(r.absent_deduction)}
+                    </Text>
+                  </div>
+                ) : (
+                  '—'
+                ),
+              footer: rows.length > 0 && (
+                <Text size="sm" fw={600}>
+                  {t('{{count}} days', { count: sum((r) => r.absent_dates.length) })}
+                </Text>
+              ),
             },
             {
               accessor: 'worked',
-              title: t('Saturdays'),
+              title: t('Saturdays worked'),
               textAlign: 'right',
-              render: (r) => (r.worked_dates.length ? r.worked_dates.length : '—'),
+              render: (r) =>
+                r.worked_dates.length ? (
+                  <div>
+                    <Text size="sm">{t('{{count}} days', { count: r.worked_dates.length })}</Text>
+                    <Text size="xs" c="green.8" className="num">
+                      + {formatAmount(r.holiday_pay)}
+                    </Text>
+                  </div>
+                ) : (
+                  '—'
+                ),
+              footer: rows.length > 0 && (
+                <Text size="sm" fw={600}>
+                  {t('{{count}} days', { count: sum((r) => r.worked_dates.length) })}
+                </Text>
+              ),
             },
             {
               accessor: 'advances_total',
@@ -349,16 +435,50 @@ export function SalaryTab() {
               textAlign: 'right',
               render: (r) =>
                 toNumber(r.advances_total) ? (
-                  <Money value={r.advances_total} prefix={false} size="sm" />
+                  <Text size="sm" c="red.7" className="num">
+                    − {formatAmount(r.advances_total)}
+                  </Text>
                 ) : (
                   '—'
                 ),
+              footer: rows.length > 0 && (
+                <Text size="sm" fw={600} className="num">
+                  {advances ? `− ${formatAmount(advances)}` : '—'}
+                </Text>
+              ),
             },
             {
               accessor: 'net',
               title: t('Net pay'),
               textAlign: 'right',
               render: (r) => <Money value={r.net} prefix={false} size="sm" fw={600} />,
+              footer: rows.length > 0 && (
+                <Text size="sm" fw={700} className="num">
+                  {formatAmount(data?.total_net ?? 0)}
+                </Text>
+              ),
+            },
+            {
+              accessor: 'pay',
+              title: '',
+              textAlign: 'right',
+              render: (r) =>
+                r.payment ? (
+                  <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
+                    {t('Paid {{date}}', { date: bsDayMonth(r.payment.paid_on_bs) })}
+                  </Text>
+                ) : payable(r) && r.days_ahead === 0 && data ? (
+                  <Button
+                    size="xs"
+                    leftSection={<IconCash size={14} />}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openPaySalary(r, data.year, data.month, data.label);
+                    }}
+                  >
+                    {t('Pay')}
+                  </Button>
+                ) : null,
             },
             {
               accessor: 'actions',
@@ -375,19 +495,15 @@ export function SalaryTab() {
                     </ActionIcon>
                   </Menu.Target>
                   <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
-                    {!r.payment &&
-                      (r.days_employed > 0 ||
-                        r.days_ahead > 0 ||
-                        toNumber(r.opening_balance) !== 0) &&
-                      data && (
-                        <Menu.Item
-                          leftSection={<IconCash size={16} />}
-                          disabled={r.days_ahead > 0}
-                          onClick={() => openPaySalary(r, data.year, data.month, data.label)}
-                        >
-                          {r.days_ahead > 0 ? t('Pay salary (after month end)') : t('Pay salary')}
-                        </Menu.Item>
-                      )}
+                    {payable(r) && data && (
+                      <Menu.Item
+                        leftSection={<IconCash size={16} />}
+                        disabled={r.days_ahead > 0}
+                        onClick={() => openPaySalary(r, data.year, data.month, data.label)}
+                      >
+                        {r.days_ahead > 0 ? t('Pay salary (after month end)') : t('Pay salary')}
+                      </Menu.Item>
+                    )}
                     <Menu.Item
                       leftSection={<IconCalendarMonth size={16} />}
                       onClick={() =>
@@ -437,11 +553,20 @@ export function SalaryTab() {
           {t('Add staff')}
         </Button>
       )}
-      <Text size="xs" c="dimmed">
-        {t(
-          'Tap a name to see the days and advances. One day’s pay is the monthly salary ÷ the days in that Nepali month.',
-        )}
-      </Text>
+      <SectionCard title={t('How net pay is worked out')}>
+        <ul className={classes.rules}>
+          <li>
+            {t('One day of pay is the monthly salary divided by the days in that Nepali month.')}
+          </li>
+          <li>{t('Each absent day takes off one day of pay. Each Saturday worked adds one.')}</li>
+          <li>
+            {t(
+              'Advances given during the month come off the net pay. Once paid, that month’s attendance is locked.',
+            )}
+          </li>
+          <li>{t('Tap a name to see the days and advances.')}</li>
+        </ul>
+      </SectionCard>
     </Stack>
   );
 }

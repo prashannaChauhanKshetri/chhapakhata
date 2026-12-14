@@ -16,7 +16,7 @@ import {
   TextInput,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { IconEye, IconInfoCircle, IconUpload } from '@tabler/icons-react';
+import { IconCheck, IconEye, IconInfoCircle, IconUpload } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -128,286 +128,351 @@ function ShopForm({ shop }: { shop: ShopSettings }) {
   return (
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
-        <SectionCard title={t('Shop identity')}>
-          <Grid gap="sm">
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <TextInput label={t('Shop name')} {...form.getInputProps('name')} />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <TextInput label={t('Tagline')} {...form.getInputProps('tagline')} />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <TextInput label={t('Address')} {...form.getInputProps('address')} />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
-              <TextInput
-                label={t('Phone')}
-                description={t(
-                  'Several numbers? Separate them with | (e.g. 9848029918 | 9867362776)',
-                )}
-                {...form.getInputProps('phone')}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
-              <TextInput label={t('Email')} {...form.getInputProps('email')} />
-            </Grid.Col>
-          </Grid>
-        </SectionCard>
-
-        <SectionCard title={t('Tax and pricing')}>
-          <Grid gap="sm">
-            <Grid.Col span={{ base: 12, md: 4 }}>
-              <TextInput
-                label={t('PAN / VAT number')}
-                maxLength={20}
-                {...form.getInputProps('pan_vat_number')}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, xs: 6, md: 4 }}>
-              <Switch
-                mt={{ base: 0, xs: 30 }}
-                label={t('VAT registered')}
-                description={t('Adds VAT to quotations and invoices')}
-                {...form.getInputProps('is_vat_registered', { type: 'checkbox' })}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, xs: 6, md: 4 }}>
-              <NumberInput
-                label={t('VAT rate %')}
-                min={0}
-                max={100}
-                decimalScale={2}
-                disabled={!form.values.is_vat_registered}
-                {...form.getInputProps('vat_rate')}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, xs: 6, md: 4 }}>
-              <NumberInput
-                label={t('Default minimum sq ft')}
-                description={t('Smaller items are charged as this size')}
-                min={0}
-                decimalScale={2}
-                {...form.getInputProps('default_min_sqft')}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, xs: 6, md: 4 }}>
-              <NumberInput
-                label={t('Front desk discount limit %')}
-                min={0}
-                max={100}
-                decimalScale={2}
-                {...form.getInputProps('front_desk_max_discount_percent')}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 4 }}>
-              <Switch
-                mt={{ base: 0, xs: 30 }}
-                label={t('Round totals to the rupee')}
-                {...form.getInputProps('round_total_to_rupee', { type: 'checkbox' })}
-              />
-            </Grid.Col>
-          </Grid>
-          <Alert color="slate" variant="light" mt="md" icon={<IconInfoCircle size={16} />}>
-            {t(
-              'Rate changes apply to new orders only. Quoted and confirmed orders keep their rates.',
-            )}
-          </Alert>
-        </SectionCard>
-
-        <SectionCard title={t('Work flow')}>
-          <Switch
-            label={t('Track production')}
-            description={t(
-              'Production board, job stages (Design → Ready for print → Printing → Finishing → Ready) and Deliver on orders. Off: orders are simply confirmed, then billed and paid. Nothing is deleted; switch it back on any time.',
-            )}
-            {...form.getInputProps('track_production', { type: 'checkbox' })}
-          />
-        </SectionCard>
-
-        <SectionCard title={t('Documents')}>
-          <Grid gap="md">
-            {IMAGE_FIELDS.map(({ key, label, hint }) => {
-              const current = shop[key];
-              return (
-                <Grid.Col key={key} span={{ base: 12, md: 4 }}>
-                  <Stack gap={6}>
-                    <FileInput
-                      label={t(label)}
-                      description={t(hint)}
-                      accept="image/png,image/jpeg,image/webp"
-                      placeholder={current ? t('Replace image') : t('Choose image')}
-                      leftSection={<IconUpload size={16} />}
-                      clearable
-                      value={files[key] ?? null}
-                      onChange={(file) => setFiles((f) => ({ ...f, [key]: file }))}
+        <Grid gap="lg" align="flex-start">
+          <Grid.Col span={{ base: 12, lg: 7 }}>
+            <Stack gap="lg">
+              <SectionCard
+                title={t('Shop details')}
+                description={t('Printed on every bill, quotation and statement.')}
+              >
+                <Grid gap="sm">
+                  <Grid.Col span={12}>
+                    <TextInput label={t('Shop name')} {...form.getInputProps('name')} />
+                  </Grid.Col>
+                  <Grid.Col span={12}>
+                    <TextInput label={t('Tagline')} {...form.getInputProps('tagline')} />
+                  </Grid.Col>
+                  <Grid.Col span={12}>
+                    <TextInput label={t('Address')} {...form.getInputProps('address')} />
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, sm: 6 }}>
+                    <TextInput
+                      label={t('Phone')}
+                      description={t('Several numbers? Separate them with |')}
+                      placeholder="9848029918 | 9867362776"
+                      {...form.getInputProps('phone')}
                     />
-                    {current && !remove[key] && (
-                      <Group gap="sm">
-                        <Image
-                          src={current}
-                          alt={label}
-                          h={48}
-                          w="auto"
-                          fit="contain"
-                          radius="sm"
-                          bg="slate.0"
-                          p={4}
-                        />
-                        <Button
-                          size="compact-xs"
-                          variant="subtle"
-                          color="red"
-                          onClick={() => setRemove((r) => ({ ...r, [key]: true }))}
-                        >
-                          {t('Remove')}
-                        </Button>
-                      </Group>
-                    )}
-                    {remove[key] && (
-                      <Text size="xs" c="red.7">
-                        {t('Will be removed when you save.')}
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, sm: 6 }}>
+                    <TextInput
+                      label={t('Email')}
+                      description={t('Optional')}
+                      {...form.getInputProps('email')}
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={12}>
+                    <TextInput
+                      label={t('PAN / VAT number')}
+                      maxLength={20}
+                      {...form.getInputProps('pan_vat_number')}
+                    />
+                  </Grid.Col>
+                </Grid>
+              </SectionCard>
+
+              <SectionCard
+                title={t('Bills and quotations')}
+                description={t('What prints on bills and quotations, besides the shop details.')}
+              >
+                <Grid gap="md">
+                  {IMAGE_FIELDS.map(({ key, label, hint }) => {
+                    const current = shop[key];
+                    return (
+                      <Grid.Col key={key} span={{ base: 12, sm: 4 }}>
+                        <Stack gap={6}>
+                          <FileInput
+                            label={t(label)}
+                            description={t(hint)}
+                            accept="image/png,image/jpeg,image/webp"
+                            placeholder={current ? t('Replace image') : t('Choose image')}
+                            leftSection={<IconUpload size={16} />}
+                            clearable
+                            value={files[key] ?? null}
+                            onChange={(file) => setFiles((f) => ({ ...f, [key]: file }))}
+                          />
+                          {current && !remove[key] && (
+                            <Group gap="sm">
+                              <Image
+                                src={current}
+                                alt={label}
+                                h={48}
+                                w="auto"
+                                fit="contain"
+                                radius="sm"
+                                bg="slate.0"
+                                p={4}
+                              />
+                              <Button
+                                size="compact-xs"
+                                variant="subtle"
+                                color="red"
+                                onClick={() => setRemove((r) => ({ ...r, [key]: true }))}
+                              >
+                                {t('Remove')}
+                              </Button>
+                            </Group>
+                          )}
+                          {remove[key] && (
+                            <Text size="xs" c="red.7">
+                              {t('Will be removed when you save.')}
+                            </Text>
+                          )}
+                        </Stack>
+                      </Grid.Col>
+                    );
+                  })}
+                  <Grid.Col span={12}>
+                    <TextInput
+                      label={t('Invoice footer note')}
+                      {...form.getInputProps('invoice_footer_note')}
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, sm: 5 }}>
+                    <NumberInput
+                      label={t('Quotation valid for (days)')}
+                      min={1}
+                      max={90}
+                      allowDecimal={false}
+                      {...form.getInputProps('quotation_validity_days')}
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, sm: 7 }}>
+                    <Textarea
+                      label={t('Quotation terms')}
+                      autosize
+                      minRows={1}
+                      {...form.getInputProps('quotation_terms')}
+                    />
+                  </Grid.Col>
+                </Grid>
+              </SectionCard>
+
+              <SectionCard title={t('Print layout')}>
+                <Text size="sm" c="dimmed" mb="sm">
+                  {t(
+                    'How bills, quotations and statements look. The shop name, address, phone and email above print at the top of every page.',
+                  )}
+                </Text>
+                <Grid gap="md">
+                  <Grid.Col span={{ base: 12, sm: 6 }}>
+                    <ColorInput
+                      label={t('Colour')}
+                      description={t('Headings, table headers and the balance-due bar')}
+                      format="hex"
+                      withPicker={false}
+                      swatches={PRINT_COLOURS}
+                      swatchesPerRow={6}
+                      {...form.getInputProps('print_color')}
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, sm: 6 }}>
+                    <Stack gap={4}>
+                      <Text size="sm" fw={500}>
+                        {t('Text size')}
                       </Text>
-                    )}
-                  </Stack>
-                </Grid.Col>
-              );
-            })}
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <TextInput
-                label={t('Invoice footer note')}
-                {...form.getInputProps('invoice_footer_note')}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6 }}>
-              <NumberInput
-                label={t('Quotation valid for (days)')}
-                min={1}
-                max={90}
-                allowDecimal={false}
-                {...form.getInputProps('quotation_validity_days')}
-              />
-            </Grid.Col>
-            <Grid.Col span={12}>
-              <Textarea label={t('Quotation terms')} {...form.getInputProps('quotation_terms')} />
-            </Grid.Col>
-          </Grid>
-        </SectionCard>
+                      <SegmentedControl
+                        data={[
+                          { value: 'normal', label: t('Normal') },
+                          { value: 'large', label: t('Large') },
+                        ]}
+                        {...form.getInputProps('print_text_size')}
+                      />
+                    </Stack>
+                  </Grid.Col>
+                  <Grid.Col span={12}>
+                    <Stack gap={4}>
+                      <Text size="sm" fw={500}>
+                        {t('Header')}
+                      </Text>
+                      <SegmentedControl
+                        data={[
+                          { value: 'left', label: t('Shop on the left') },
+                          { value: 'center', label: t('Centred letterhead') },
+                        ]}
+                        {...form.getInputProps('print_header')}
+                      />
+                    </Stack>
+                  </Grid.Col>
+                  <Grid.Col span={12}>
+                    <Textarea
+                      label={t('Payment information')}
+                      description={t(
+                        'Bank account, eSewa / Khalti number and so on. Printed on bills, quotations and statements.',
+                      )}
+                      placeholder={
+                        'NIC Asia Bank · A/C 0123456789 · OM Traders\neSewa / Khalti: 98XXXXXXXX'
+                      }
+                      autosize
+                      minRows={2}
+                      {...form.getInputProps('payment_info')}
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={12}>
+                    <Group gap="xs">
+                      <Button
+                        variant="default"
+                        leftSection={<IconEye size={16} />}
+                        disabled={form.isDirty()}
+                        onClick={() => preview('a4')}
+                      >
+                        {t('Preview a sample bill (A4)')}
+                      </Button>
+                      <Button
+                        variant="default"
+                        disabled={form.isDirty()}
+                        onClick={() => preview('a5')}
+                      >
+                        {t('A5')}
+                      </Button>
+                      {form.isDirty() && (
+                        <Text size="xs" c="dimmed">
+                          {t('Save the settings first to preview them.')}
+                        </Text>
+                      )}
+                    </Group>
+                  </Grid.Col>
+                </Grid>
+              </SectionCard>
+            </Stack>
+          </Grid.Col>
 
-        <SectionCard title={t('Print layout')}>
-          <Text size="sm" c="dimmed" mb="sm">
-            {t(
-              'How bills, quotations and statements look. The shop name, address, phone and email above print at the top of every page.',
-            )}
-          </Text>
-          <Grid gap="md">
-            <Grid.Col span={{ base: 12, md: 4 }}>
-              <ColorInput
-                label={t('Colour')}
-                description={t('Headings, table headers and the balance-due bar')}
-                format="hex"
-                withPicker={false}
-                swatches={PRINT_COLOURS}
-                swatchesPerRow={6}
-                {...form.getInputProps('print_color')}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 4 }}>
-              <Stack gap={4}>
-                <Text size="sm" fw={500}>
-                  {t('Text size')}
-                </Text>
-                <SegmentedControl
-                  data={[
-                    { value: 'normal', label: t('Normal') },
-                    { value: 'large', label: t('Large') },
-                  ]}
-                  {...form.getInputProps('print_text_size')}
-                />
-              </Stack>
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 4 }}>
-              <Stack gap={4}>
-                <Text size="sm" fw={500}>
-                  {t('Header')}
-                </Text>
-                <SegmentedControl
-                  data={[
-                    { value: 'left', label: t('Shop on the left') },
-                    { value: 'center', label: t('Centred letterhead') },
-                  ]}
-                  {...form.getInputProps('print_header')}
-                />
-              </Stack>
-            </Grid.Col>
-            <Grid.Col span={12}>
-              <Textarea
-                label={t('Payment information')}
-                description={t(
-                  'Bank account, eSewa / Khalti number and so on. Printed on bills, quotations and statements.',
-                )}
-                placeholder={
-                  'NIC Asia Bank · A/C 0123456789 · OM Traders\neSewa / Khalti: 98XXXXXXXX'
-                }
-                autosize
-                minRows={2}
-                {...form.getInputProps('payment_info')}
-              />
-            </Grid.Col>
-            <Grid.Col span={12}>
-              <Group gap="xs">
-                <Button
-                  variant="default"
-                  leftSection={<IconEye size={16} />}
-                  disabled={form.isDirty()}
-                  onClick={() => preview('a4')}
-                >
-                  {t('Preview a sample bill (A4)')}
-                </Button>
-                <Button variant="default" disabled={form.isDirty()} onClick={() => preview('a5')}>
-                  {t('A5')}
-                </Button>
-                {form.isDirty() && (
-                  <Text size="xs" c="dimmed">
-                    {t('Save the settings first to preview them.')}
-                  </Text>
-                )}
-              </Group>
-            </Grid.Col>
-          </Grid>
-        </SectionCard>
+          <Grid.Col span={{ base: 12, lg: 5 }}>
+            <Stack gap="lg">
+              <SectionCard title={t('Tax and pricing')}>
+                <Stack gap="md">
+                  <SwitchRow
+                    label={t('VAT registered')}
+                    description={t('Adds VAT to quotations and invoices')}
+                    {...form.getInputProps('is_vat_registered', { type: 'checkbox' })}
+                  />
+                  <Grid gap="sm">
+                    <Grid.Col span={{ base: 12, xs: 6 }}>
+                      <NumberInput
+                        label={t('VAT rate %')}
+                        min={0}
+                        max={100}
+                        decimalScale={2}
+                        disabled={!form.values.is_vat_registered}
+                        {...form.getInputProps('vat_rate')}
+                      />
+                    </Grid.Col>
+                    <Grid.Col span={{ base: 12, xs: 6 }}>
+                      <NumberInput
+                        label={t('Default minimum sq ft')}
+                        min={0}
+                        decimalScale={2}
+                        {...form.getInputProps('default_min_sqft')}
+                      />
+                      <Text size="xs" c="dimmed" mt={4}>
+                        {t('Smaller items are charged as this size')}
+                      </Text>
+                    </Grid.Col>
+                    <Grid.Col span={12}>
+                      <NumberInput
+                        label={t('Front desk discount limit %')}
+                        min={0}
+                        max={100}
+                        decimalScale={2}
+                        {...form.getInputProps('front_desk_max_discount_percent')}
+                      />
+                      <Text size="xs" c="dimmed" mt={4}>
+                        {t('Bigger discounts need the owner.')}
+                      </Text>
+                    </Grid.Col>
+                  </Grid>
+                  <SwitchRow
+                    label={t('Round totals to the rupee')}
+                    description={t('A bill of Rs 18,419.40 becomes Rs 18,419.')}
+                    {...form.getInputProps('round_total_to_rupee', { type: 'checkbox' })}
+                  />
+                </Stack>
+                <Alert color="slate" variant="light" mt="md" icon={<IconInfoCircle size={16} />}>
+                  {t(
+                    'Rate changes apply to new orders only. Quoted and confirmed orders keep their rates.',
+                  )}
+                </Alert>
+              </SectionCard>
 
-        <SectionCard title={t('Document numbers')}>
-          <Text size="sm" c="dimmed" mb="sm">
-            {t(
-              'Use {n} for the running number, {n:04d} for zero-padding and {fy} for the fiscal year (e.g. 2083/84). Invoice and receipt numbers restart each fiscal year.',
-            )}
-          </Text>
-          <Grid gap="sm">
-            {(
-              [
-                ['order_number_pattern', 'Orders'],
-                ['job_number_pattern', 'Jobs'],
-                ['invoice_number_pattern', 'Invoices'],
-                ['receipt_number_pattern', 'Receipts'],
-                ['purchase_number_pattern', 'Purchases'],
-              ] as const
-            ).map(([key, label]) => (
-              <Grid.Col key={key} span={{ base: 12, sm: 6, md: 4 }}>
-                <TextInput label={t(label)} ff="monospace" {...form.getInputProps(key)} />
-              </Grid.Col>
-            ))}
-          </Grid>
-        </SectionCard>
+              <SectionCard title={t('Work tracking')}>
+                <SwitchRow
+                  label={t('Track production')}
+                  description={t('Job board, stages and operator log for the print floor.')}
+                  {...form.getInputProps('track_production', { type: 'checkbox' })}
+                />
+                <Alert color="slate" variant="light" mt="md" icon={<IconCheck size={16} />}>
+                  {form.values.track_production
+                    ? t(
+                        'On: jobs move Design → Ready for print → Printing → Finishing → Ready, and orders are delivered from the board.',
+                      )
+                    : t(
+                        'Off for this shop: there is no Production page, job board or stage updates. Orders go from confirmed straight to billed and paid.',
+                      )}{' '}
+                  {t('Nothing is deleted; switch it back any time.')}
+                </Alert>
+              </SectionCard>
+
+              <SectionCard title={t('Document numbers')}>
+                <Text size="sm" c="dimmed" mb="sm">
+                  {t(
+                    'Use {n} for the running number, {n:04d} for zero-padding and {fy} for the fiscal year (e.g. 2083/84). Invoice and receipt numbers restart each fiscal year.',
+                  )}
+                </Text>
+                <Grid gap="sm">
+                  {(
+                    [
+                      ['order_number_pattern', 'Orders'],
+                      ['job_number_pattern', 'Jobs'],
+                      ['invoice_number_pattern', 'Invoices'],
+                      ['receipt_number_pattern', 'Receipts'],
+                      ['purchase_number_pattern', 'Purchases'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <Grid.Col key={key} span={{ base: 12, xs: 6 }}>
+                      <TextInput
+                        label={t(label)}
+                        styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
+                        {...form.getInputProps(key)}
+                      />
+                    </Grid.Col>
+                  ))}
+                </Grid>
+              </SectionCard>
+            </Stack>
+          </Grid.Col>
+        </Grid>
 
         <Card padding="md">
           <Group justify="flex-end">
-            <Button type="submit" loading={busy}>
+            <Button type="submit" loading={busy} leftSection={<IconCheck size={16} />}>
               {t('Save settings')}
             </Button>
           </Group>
         </Card>
       </Stack>
     </form>
+  );
+}
+
+/** A setting that is on or off: what it does on the left, the switch on the right. */
+function SwitchRow({
+  label,
+  description,
+  ...props
+}: { label: string; description?: string } & React.ComponentProps<typeof Switch>) {
+  return (
+    <Group justify="space-between" wrap="nowrap" gap="md" align="flex-start">
+      <div>
+        <Text size="sm" fw={500}>
+          {label}
+        </Text>
+        {description && (
+          <Text size="xs" c="dimmed">
+            {description}
+          </Text>
+        )}
+      </div>
+      <Switch {...props} aria-label={label} mt={2} />
+    </Group>
   );
 }
 
