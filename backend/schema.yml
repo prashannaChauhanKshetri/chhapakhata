@@ -2367,8 +2367,11 @@ paths:
   /api/v1/customers/:
     get:
       operationId: customers_list
-      description: Customers with their running balance. Customers are deactivated,
-        never deleted.
+      description: |-
+        Customers with their running balance.
+
+        Only a customer with no orders, bills or payments can be deleted; duplicates
+        are merged, which moves everything onto the customer that is kept.
       parameters:
       - in: query
         name: customer_type
@@ -2550,8 +2553,11 @@ paths:
           description: ''
     post:
       operationId: customers_create
-      description: Customers with their running balance. Customers are deactivated,
-        never deleted.
+      description: |-
+        Customers with their running balance.
+
+        Only a customer with no orders, bills or payments can be deleted; duplicates
+        are merged, which moves everything onto the customer that is kept.
       tags:
       - customers
       requestBody:
@@ -2703,8 +2709,11 @@ paths:
   /api/v1/customers/{id}/:
     get:
       operationId: customers_retrieve
-      description: Customers with their running balance. Customers are deactivated,
-        never deleted.
+      description: |-
+        Customers with their running balance.
+
+        Only a customer with no orders, bills or payments can be deleted; duplicates
+        are merged, which moves everything onto the customer that is kept.
       parameters:
       - in: path
         name: id
@@ -2850,8 +2859,11 @@ paths:
           description: ''
     put:
       operationId: customers_update
-      description: Customers with their running balance. Customers are deactivated,
-        never deleted.
+      description: |-
+        Customers with their running balance.
+
+        Only a customer with no orders, bills or payments can be deleted; duplicates
+        are merged, which moves everything onto the customer that is kept.
       parameters:
       - in: path
         name: id
@@ -3009,8 +3021,11 @@ paths:
           description: ''
     patch:
       operationId: customers_partial_update
-      description: Customers with their running balance. Customers are deactivated,
-        never deleted.
+      description: |-
+        Customers with their running balance.
+
+        Only a customer with no orders, bills or payments can be deleted; duplicates
+        are merged, which moves everything onto the customer that is kept.
       parameters:
       - in: path
         name: id
@@ -3165,6 +3180,152 @@ paths:
               schema:
                 $ref: '#/components/schemas/Customer'
           description: ''
+    delete:
+      operationId: customers_destroy
+      description: |-
+        Customers with their running balance.
+
+        Only a customer with no orders, bills or payments can be deleted; duplicates
+        are merged, which moves everything onto the customer that is kept.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this customer.
+        required: true
+      tags:
+      - customers
+      security:
+      - cookieAuth: []
+      responses:
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomersDestroyErrorResponse400'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+              examples:
+                AuthenticationFailed:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: authentication_failed
+                      detail: Incorrect authentication credentials.
+                      attr: null
+                NotAuthenticated:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_authenticated
+                      detail: Authentication credentials were not provided.
+                      attr: null
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+              examples:
+                PermissionDenied:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: permission_denied
+                      detail: You do not have permission to perform this action.
+                      attr: null
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse404'
+              examples:
+                NotFound:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_found
+                      detail: Not found.
+                      attr: null
+          description: ''
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse405'
+              examples:
+                MethodNotAllowed:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: method_not_allowed
+                      detail: Method "get" not allowed.
+                      attr: null
+          description: ''
+        '406':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse406'
+              examples:
+                NotAcceptable:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_acceptable
+                      detail: Could not satisfy the request Accept header.
+                      attr: null
+          description: ''
+        '415':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse415'
+              examples:
+                UnsupportedMediaType:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: unsupported_media_type
+                      detail: Unsupported media type "application/json" in request.
+                      attr: null
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+              examples:
+                Throttled:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: throttled
+                      detail: Request was throttled.
+                      attr: null
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+              examples:
+                APIException:
+                  value:
+                    type: server_error
+                    errors:
+                    - code: error
+                      detail: A server error occurred.
+                      attr: null
+          description: ''
+        '204':
+          description: No response body
   /api/v1/customers/{id}/adjust-balance/:
     post:
       operationId: customers_adjust_balance_create
@@ -3323,6 +3484,167 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/customers/{id}/merge/:
+    post:
+      operationId: customers_merge_create
+      description: |-
+        Merge a duplicate into this customer: its orders, bills, payments and ledger
+        move here, missing details are filled in, and the duplicate is removed.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this customer.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerMergeInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerMergeInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerMergeInputRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomersMergeCreateErrorResponse400'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+              examples:
+                AuthenticationFailed:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: authentication_failed
+                      detail: Incorrect authentication credentials.
+                      attr: null
+                NotAuthenticated:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_authenticated
+                      detail: Authentication credentials were not provided.
+                      attr: null
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+              examples:
+                PermissionDenied:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: permission_denied
+                      detail: You do not have permission to perform this action.
+                      attr: null
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse404'
+              examples:
+                NotFound:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_found
+                      detail: Not found.
+                      attr: null
+          description: ''
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse405'
+              examples:
+                MethodNotAllowed:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: method_not_allowed
+                      detail: Method "get" not allowed.
+                      attr: null
+          description: ''
+        '406':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse406'
+              examples:
+                NotAcceptable:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_acceptable
+                      detail: Could not satisfy the request Accept header.
+                      attr: null
+          description: ''
+        '415':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse415'
+              examples:
+                UnsupportedMediaType:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: unsupported_media_type
+                      detail: Unsupported media type "application/json" in request.
+                      attr: null
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+              examples:
+                Throttled:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: throttled
+                      detail: Request was throttled.
+                      attr: null
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+              examples:
+                APIException:
+                  value:
+                    type: server_error
+                    errors:
+                    - code: error
+                      detail: A server error occurred.
+                      attr: null
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerMergeResult'
           description: ''
   /api/v1/customers/{id}/opening-balance/:
     get:
@@ -4179,6 +4501,296 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedUnbilledOrderList'
+          description: ''
+  /api/v1/customers/{id}/usage/:
+    get:
+      operationId: customers_usage_retrieve
+      description: How many orders, bills, payments and ledger entries the customer
+        has.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this customer.
+        required: true
+      tags:
+      - customers
+      security:
+      - cookieAuth: []
+      responses:
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomersUsageRetrieveErrorResponse400'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+              examples:
+                AuthenticationFailed:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: authentication_failed
+                      detail: Incorrect authentication credentials.
+                      attr: null
+                NotAuthenticated:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_authenticated
+                      detail: Authentication credentials were not provided.
+                      attr: null
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+              examples:
+                PermissionDenied:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: permission_denied
+                      detail: You do not have permission to perform this action.
+                      attr: null
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse404'
+              examples:
+                NotFound:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_found
+                      detail: Not found.
+                      attr: null
+          description: ''
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse405'
+              examples:
+                MethodNotAllowed:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: method_not_allowed
+                      detail: Method "get" not allowed.
+                      attr: null
+          description: ''
+        '406':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse406'
+              examples:
+                NotAcceptable:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_acceptable
+                      detail: Could not satisfy the request Accept header.
+                      attr: null
+          description: ''
+        '415':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse415'
+              examples:
+                UnsupportedMediaType:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: unsupported_media_type
+                      detail: Unsupported media type "application/json" in request.
+                      attr: null
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+              examples:
+                Throttled:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: throttled
+                      detail: Request was throttled.
+                      attr: null
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+              examples:
+                APIException:
+                  value:
+                    type: server_error
+                    errors:
+                    - code: error
+                      detail: A server error occurred.
+                      attr: null
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerUsage'
+          description: ''
+  /api/v1/customers/duplicates/:
+    get:
+      operationId: customers_duplicates_list
+      description: Customers that share a name (ignoring capitals), to merge.
+      tags:
+      - customers
+      security:
+      - cookieAuth: []
+      responses:
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomersDuplicatesListErrorResponse400'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+              examples:
+                AuthenticationFailed:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: authentication_failed
+                      detail: Incorrect authentication credentials.
+                      attr: null
+                NotAuthenticated:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_authenticated
+                      detail: Authentication credentials were not provided.
+                      attr: null
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+              examples:
+                PermissionDenied:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: permission_denied
+                      detail: You do not have permission to perform this action.
+                      attr: null
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse404'
+              examples:
+                NotFound:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_found
+                      detail: Not found.
+                      attr: null
+          description: ''
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse405'
+              examples:
+                MethodNotAllowed:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: method_not_allowed
+                      detail: Method "get" not allowed.
+                      attr: null
+          description: ''
+        '406':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse406'
+              examples:
+                NotAcceptable:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_acceptable
+                      detail: Could not satisfy the request Accept header.
+                      attr: null
+          description: ''
+        '415':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse415'
+              examples:
+                UnsupportedMediaType:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: unsupported_media_type
+                      detail: Unsupported media type "application/json" in request.
+                      attr: null
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+              examples:
+                Throttled:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: throttled
+                      detail: Request was throttled.
+                      attr: null
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+              examples:
+                APIException:
+                  value:
+                    type: server_error
+                    errors:
+                    - code: error
+                      detail: A server error occurred.
+                      attr: null
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DuplicateGroup'
           description: ''
   /api/v1/dashboard/:
     get:
@@ -23886,6 +24498,26 @@ components:
       - notes
       - pan_no
       - phone
+    CustomerMergeInputRequest:
+      type: object
+      properties:
+        duplicate:
+          type: integer
+          description: The customer to merge into this one; it is removed afterwards.
+      required:
+      - duplicate
+    CustomerMergeResult:
+      type: object
+      properties:
+        customer:
+          $ref: '#/components/schemas/Customer'
+        moved:
+          allOf:
+          - $ref: '#/components/schemas/CustomerRecordCounts'
+          description: How many records moved across.
+      required:
+      - customer
+      - moved
     CustomerMini:
       type: object
       properties:
@@ -23951,6 +24583,22 @@ components:
       - order_no
       - pricing_unit
       - times
+    CustomerRecordCounts:
+      type: object
+      properties:
+        orders:
+          type: integer
+        invoices:
+          type: integer
+        payments:
+          type: integer
+        ledger_entries:
+          type: integer
+      required:
+      - invoices
+      - ledger_entries
+      - orders
+      - payments
     CustomerRef:
       type: object
       properties:
@@ -24052,6 +24700,27 @@ components:
       description: |-
         * `individual` - Individual
         * `business` - Business / Organisation
+    CustomerUsage:
+      type: object
+      description: 'What belongs to a customer: a customer with none of these can
+        be deleted.'
+      properties:
+        orders:
+          type: integer
+        invoices:
+          type: integer
+        payments:
+          type: integer
+        ledger_entries:
+          type: integer
+        can_delete:
+          type: boolean
+      required:
+      - can_delete
+      - invoices
+      - ledger_entries
+      - orders
+      - payments
     CustomersAdjustBalanceCreateAmountErrorComponent:
       type: object
       properties:
@@ -24530,6 +25199,20 @@ components:
       required:
       - errors
       - type
+    CustomersDestroyErrorResponse400:
+      oneOf:
+      - $ref: '#/components/schemas/ParseErrorResponse'
+      discriminator:
+        propertyName: type
+        mapping:
+          client_error: '#/components/schemas/ParseErrorResponse'
+    CustomersDuplicatesListErrorResponse400:
+      oneOf:
+      - $ref: '#/components/schemas/ParseErrorResponse'
+      discriminator:
+        propertyName: type
+        mapping:
+          client_error: '#/components/schemas/ParseErrorResponse'
     CustomersListCustomerTypeErrorComponent:
       type: object
       properties:
@@ -24574,6 +25257,84 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CustomersListError'
+      required:
+      - errors
+      - type
+    CustomersMergeCreateDuplicateErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - duplicate
+          type: string
+          description: '* `duplicate` - duplicate'
+        code:
+          enum:
+          - does_not_exist
+          - incorrect_type
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `does_not_exist` - does_not_exist
+            * `incorrect_type` - incorrect_type
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    CustomersMergeCreateError:
+      oneOf:
+      - $ref: '#/components/schemas/CustomersMergeCreateNonFieldErrorsErrorComponent'
+      - $ref: '#/components/schemas/CustomersMergeCreateDuplicateErrorComponent'
+      discriminator:
+        propertyName: attr
+        mapping:
+          non_field_errors: '#/components/schemas/CustomersMergeCreateNonFieldErrorsErrorComponent'
+          duplicate: '#/components/schemas/CustomersMergeCreateDuplicateErrorComponent'
+    CustomersMergeCreateErrorResponse400:
+      oneOf:
+      - $ref: '#/components/schemas/CustomersMergeCreateValidationError'
+      - $ref: '#/components/schemas/ParseErrorResponse'
+      discriminator:
+        propertyName: type
+        mapping:
+          validation_error: '#/components/schemas/CustomersMergeCreateValidationError'
+          client_error: '#/components/schemas/ParseErrorResponse'
+    CustomersMergeCreateNonFieldErrorsErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - non_field_errors
+          type: string
+          description: '* `non_field_errors` - non_field_errors'
+        code:
+          enum:
+          - invalid
+          - 'null'
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `null` - null
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    CustomersMergeCreateValidationError:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/ValidationErrorEnum'
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomersMergeCreateError'
       required:
       - errors
       - type
@@ -25550,6 +26311,13 @@ components:
       required:
       - errors
       - type
+    CustomersUsageRetrieveErrorResponse400:
+      oneOf:
+      - $ref: '#/components/schemas/ParseErrorResponse'
+      discriminator:
+        propertyName: type
+        mapping:
+          client_error: '#/components/schemas/ParseErrorResponse'
     DashboardRetrieveErrorResponse400:
       oneOf:
       - $ref: '#/components/schemas/ParseErrorResponse'
@@ -25658,6 +26426,52 @@ components:
         * `none` - No discount
         * `percent` - Percent
         * `amount` - Fixed amount
+    DuplicateCustomer:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        is_active:
+          type: boolean
+        orders_count:
+          type: integer
+        entries_count:
+          type: integer
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        created_at_bs:
+          type: string
+          readOnly: true
+      required:
+      - address
+      - balance
+      - created_at_bs
+      - entries_count
+      - id
+      - is_active
+      - name
+      - orders_count
+      - phone
+    DuplicateGroup:
+      type: object
+      properties:
+        name:
+          type: string
+        customers:
+          type: array
+          items:
+            $ref: '#/components/schemas/DuplicateCustomer'
+      required:
+      - customers
+      - name
     DuplicatePayment:
       type: object
       properties:

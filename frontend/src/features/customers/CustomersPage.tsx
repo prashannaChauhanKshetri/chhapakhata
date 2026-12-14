@@ -9,7 +9,7 @@ import {
   Text,
   TextInput,
 } from '@mantine/core';
-import { IconFileSpreadsheet, IconSearch, IconUserPlus } from '@tabler/icons-react';
+import { IconCopy, IconFileSpreadsheet, IconSearch, IconUserPlus } from '@tabler/icons-react';
 import { useMediaQuery } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { DataTable } from '@/components/DataTable';
@@ -29,6 +29,7 @@ import { PAGE_SIZE, useListState } from '@/lib/useListState';
 
 import { openCustomerModal } from './CustomerForm';
 import { CustomersOverview } from './CustomersOverview';
+import { openDuplicateCustomers } from './MergeCustomers';
 
 export default function CustomersPage() {
   const { t } = useTranslation();
@@ -59,6 +60,15 @@ export default function CustomersPage() {
                 leftSection={<IconFileSpreadsheet size={16} />}
               >
                 {t('Excel import / export')}
+              </Button>
+            </Can>
+            <Can perm={Perm.LEDGER_MANAGE}>
+              <Button
+                variant="default"
+                leftSection={<IconCopy size={16} />}
+                onClick={openDuplicateCustomers}
+              >
+                {t('Find duplicates')}
               </Button>
             </Can>
             <Can perm={Perm.CUSTOMERS_MANAGE}>

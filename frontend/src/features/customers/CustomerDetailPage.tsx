@@ -3,8 +3,10 @@ import {
   Badge,
   Button,
   Card,
+  ActionIcon,
   Grid,
   Group,
+  Menu,
   NumberInput,
   SimpleGrid,
   Stack,
@@ -17,13 +19,16 @@ import { modals } from '@mantine/modals';
 import {
   IconAdjustments,
   IconCalendarStats,
+  IconDots,
   IconFileInvoice,
   IconFileSpreadsheet,
+  IconGitMerge,
   IconListDetails,
   IconPencil,
   IconPlus,
   IconPrinter,
   IconReceipt2,
+  IconTrash,
 } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DataTable } from '@/components/DataTable';
@@ -58,6 +63,7 @@ import { ORDER_STATUS } from '@/lib/status';
 import { openMakeBill } from '../billing/MakeBillForm';
 import { openReceivePayment } from '../billing/ReceivePaymentForm';
 import { openCustomerModal } from './CustomerForm';
+import { openDeleteCustomer, openMergeCustomer } from './MergeCustomers';
 import { LastRatesCard, WorkForThemCard } from './CustomerWork';
 import { openOpeningBalance } from './OpeningBalanceForm';
 
@@ -458,6 +464,11 @@ export default function CustomerDetailPage() {
     (o) => !o.invoice_no && o.source !== 'import' && !['quotation', 'cancelled'].includes(o.status),
   );
 
+  // After a merge the page follows the customer that was kept.
+  const toKept = (keptId: number) => {
+    if (keptId !== customer.id) navigate(`/customers/${keptId}`, { replace: true });
+  };
+
   const adjust = () => {
     const modalId = modals.open({
       title: t('Adjust balance'),
@@ -540,6 +551,35 @@ export default function CustomerDetailPage() {
               >
                 {t('New order')}
               </Button>
+            )}
+            {can(Perm.LEDGER_MANAGE) && (
+              <Menu position="bottom-end" withinPortal>
+                <Menu.Target>
+                  <ActionIcon variant="default" size={36} aria-label={t('More')}>
+                    <IconDots size={18} />
+                  </ActionIcon>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  <Menu.Item
+                    leftSection={<IconGitMerge size={16} />}
+                    onClick={() => openMergeCustomer(customer, toKept)}
+                  >
+                    {t('Merge with a duplicate')}
+                  </Menu.Item>
+                  <Menu.Item
+                    color="red"
+                    leftSection={<IconTrash size={16} />}
+                    onClick={() =>
+                      openDeleteCustomer(customer, {
+                        onDeleted: () => navigate('/customers', { replace: true }),
+                        onMerged: toKept,
+                      })
+                    }
+                  >
+                    {t('Delete customer')}
+                  </Menu.Item>
+                </Menu.Dropdown>
+              </Menu>
             )}
           </>
         }

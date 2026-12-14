@@ -34,6 +34,10 @@ void i18n.use(initReactI18next).init({
         '{{count}} payments_one': '{{count}} payment',
         '{{count}} orders_one': '{{count}} order',
         '{{count}} bills_one': '{{count}} bill',
+        '{{count}} records_one': '{{count}} record',
+        '{{count}} records merged into {{name}}._one': '{{count}} record merged into {{name}}.',
+        'Orders, bills, payments and balances of the other {{count}} records move to the one you ticked, and those records are removed. This cannot be undone._one':
+          'Orders, bills, payments and balance of the other record move to the one you ticked, and that record is removed. This cannot be undone.',
         'In {{count}} groups_one': 'In {{count}} group',
         'At buying price; {{count}} items have no price yet_one':
           'At buying price; {{count}} item has no price yet',

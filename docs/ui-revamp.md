@@ -231,11 +231,19 @@ rather than guessed:
 - The PNG app icons (Home Screen icons) still show the old dark tile; they will be
   redrawn from the new orange mark.
 
-## Waiting after the revamp
+## Merge and delete customers (asked by OM Traders, 14 Dec 2026)
 
-From OM Traders (14 Dec 2026):
-- **Merge customers:** some customers were entered more than once under the same name.
-  The owner wants to merge them from the app, so this needs a screen for it.
-- **Delete customers:** remove some customers altogether. Customers with bills or
-  payments cannot simply disappear, because invoices must stay. They would be hidden
-  instead.
+Built on the branch `feature/customer-merge`, after the revamp. This needed the
+server, unlike the revamp.
+
+- **Customers → Find duplicates** (owner and Admin (Finance)): customers that share a
+  name, grouped. Tick the one to keep and merge the rest into it.
+- **Customer page → ⋯ → Merge with a duplicate**: pick the other record and which
+  one to keep.
+- **Customer page → ⋯ → Delete customer**: only for a customer with no orders, bills
+  or payments. Otherwise it explains why and offers a merge instead.
+- A merge moves orders, bills, payments and ledger entries onto the kept customer
+  without changing any amount, number or date, fills in a missing phone, address or
+  PAN, removes the other record and writes it to the activity log.
+- New endpoints: `POST /customers/{id}/merge/`, `GET /customers/{id}/usage/`,
+  `GET /customers/duplicates/`, `DELETE /customers/{id}/`.

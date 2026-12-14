@@ -199,10 +199,20 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Customers with their running balance. Customers are deactivated, never deleted. */
+        /**
+         * @description Customers with their running balance.
+         *
+         *     Only a customer with no orders, bills or payments can be deleted; duplicates
+         *     are merged, which moves everything onto the customer that is kept.
+         */
         get: operations["customers_list"];
         put?: never;
-        /** @description Customers with their running balance. Customers are deactivated, never deleted. */
+        /**
+         * @description Customers with their running balance.
+         *
+         *     Only a customer with no orders, bills or payments can be deleted; duplicates
+         *     are merged, which moves everything onto the customer that is kept.
+         */
         post: operations["customers_create"];
         delete?: never;
         options?: never;
@@ -217,15 +227,36 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Customers with their running balance. Customers are deactivated, never deleted. */
+        /**
+         * @description Customers with their running balance.
+         *
+         *     Only a customer with no orders, bills or payments can be deleted; duplicates
+         *     are merged, which moves everything onto the customer that is kept.
+         */
         get: operations["customers_retrieve"];
-        /** @description Customers with their running balance. Customers are deactivated, never deleted. */
+        /**
+         * @description Customers with their running balance.
+         *
+         *     Only a customer with no orders, bills or payments can be deleted; duplicates
+         *     are merged, which moves everything onto the customer that is kept.
+         */
         put: operations["customers_update"];
         post?: never;
-        delete?: never;
+        /**
+         * @description Customers with their running balance.
+         *
+         *     Only a customer with no orders, bills or payments can be deleted; duplicates
+         *     are merged, which moves everything onto the customer that is kept.
+         */
+        delete: operations["customers_destroy"];
         options?: never;
         head?: never;
-        /** @description Customers with their running balance. Customers are deactivated, never deleted. */
+        /**
+         * @description Customers with their running balance.
+         *
+         *     Only a customer with no orders, bills or payments can be deleted; duplicates
+         *     are merged, which moves everything onto the customer that is kept.
+         */
         patch: operations["customers_partial_update"];
         trace?: never;
     };
@@ -240,6 +271,26 @@ export interface paths {
         put?: never;
         /** @description Owner-only correction to a customer's balance, with a reason. */
         post: operations["customers_adjust_balance_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{id}/merge/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Merge a duplicate into this customer: its orders, bills, payments and ledger
+         *     move here, missing details are filled in, and the duplicate is removed.
+         */
+        post: operations["customers_merge_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -307,6 +358,40 @@ export interface paths {
         };
         /** @description Orders that can go on a bill (Make a bill), oldest first. */
         get: operations["customers_unbilled_orders_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{id}/usage/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How many orders, bills, payments and ledger entries the customer has. */
+        get: operations["customers_usage_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/duplicates/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Customers that share a name (ignoring capitals), to merge. */
+        get: operations["customers_duplicates_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2817,6 +2902,15 @@ export interface components {
             readonly created_at: string;
             readonly created_at_bs: string;
         };
+        CustomerMergeInputRequest: {
+            /** @description The customer to merge into this one; it is removed afterwards. */
+            duplicate: number;
+        };
+        CustomerMergeResult: {
+            customer: components["schemas"]["Customer"];
+            /** @description How many records moved across. */
+            moved: components["schemas"]["CustomerRecordCounts"];
+        };
         CustomerMini: {
             id: number;
             name: string;
@@ -2841,6 +2935,12 @@ export interface components {
             readonly order_date_bs: string;
             /** @description Number of orders with this item */
             times: number;
+        };
+        CustomerRecordCounts: {
+            orders: number;
+            invoices: number;
+            payments: number;
+            ledger_entries: number;
         };
         CustomerRef: {
             readonly id: number;
@@ -2883,6 +2983,14 @@ export interface components {
          * @enum {string}
          */
         CustomerTypeEnum: "individual" | "business";
+        /** @description What belongs to a customer: a customer with none of these can be deleted. */
+        CustomerUsage: {
+            orders: number;
+            invoices: number;
+            payments: number;
+            ledger_entries: number;
+            can_delete: boolean;
+        };
         CustomersAdjustBalanceCreateAmountErrorComponent: {
             /**
              * @description * `amount` - amount (enum property replaced by openapi-typescript)
@@ -3146,6 +3254,8 @@ export interface components {
             type: "validation_error";
             errors: components["schemas"]["CustomersCreateError"][];
         };
+        CustomersDestroyErrorResponse400: components["schemas"]["ParseErrorResponse"];
+        CustomersDuplicatesListErrorResponse400: components["schemas"]["ParseErrorResponse"];
         CustomersListCustomerTypeErrorComponent: {
             /**
              * @description * `customer_type` - customer_type (enum property replaced by openapi-typescript)
@@ -3168,6 +3278,46 @@ export interface components {
              */
             type: "validation_error";
             errors: components["schemas"]["CustomersListError"][];
+        };
+        CustomersMergeCreateDuplicateErrorComponent: {
+            /**
+             * @description * `duplicate` - duplicate (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "duplicate";
+            /**
+             * @description * `does_not_exist` - does_not_exist
+             *     * `incorrect_type` - incorrect_type
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "does_not_exist" | "incorrect_type" | "null" | "required";
+            detail: string;
+        };
+        CustomersMergeCreateError: components["schemas"]["CustomersMergeCreateNonFieldErrorsErrorComponent"] | components["schemas"]["CustomersMergeCreateDuplicateErrorComponent"];
+        CustomersMergeCreateErrorResponse400: components["schemas"]["CustomersMergeCreateValidationError"] | components["schemas"]["ParseErrorResponse"];
+        CustomersMergeCreateNonFieldErrorsErrorComponent: {
+            /**
+             * @description * `non_field_errors` - non_field_errors (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "non_field_errors";
+            /**
+             * @description * `invalid` - invalid
+             *     * `null` - null
+             * @enum {string}
+             */
+            code: "invalid" | "null";
+            detail: string;
+        };
+        CustomersMergeCreateValidationError: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "validation_error";
+            errors: components["schemas"]["CustomersMergeCreateError"][];
         };
         CustomersOpeningBalanceCreateAmountErrorComponent: {
             /**
@@ -3694,6 +3844,7 @@ export interface components {
             type: "validation_error";
             errors: components["schemas"]["CustomersUpdateError"][];
         };
+        CustomersUsageRetrieveErrorResponse400: components["schemas"]["ParseErrorResponse"];
         DashboardRetrieveErrorResponse400: components["schemas"]["ParseErrorResponse"];
         DashboardTrendRetrieveErrorResponse400: components["schemas"]["ParseErrorResponse"];
         DateConversion: {
@@ -3742,6 +3893,22 @@ export interface components {
          * @enum {string}
          */
         DiscountTypeEnum: "none" | "percent" | "amount";
+        DuplicateCustomer: {
+            id: number;
+            name: string;
+            phone: string;
+            address: string;
+            is_active: boolean;
+            orders_count: number;
+            entries_count: number;
+            /** Format: decimal */
+            balance: string;
+            readonly created_at_bs: string;
+        };
+        DuplicateGroup: {
+            name: string;
+            customers: components["schemas"]["DuplicateCustomer"][];
+        };
         DuplicatePayment: {
             receipt_no: string;
             original_receipt_no: string;
@@ -15746,6 +15913,99 @@ export interface operations {
             };
         };
     };
+    customers_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this customer. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomersDestroyErrorResponse400"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse401"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse403"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse404"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse405"];
+                };
+            };
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse406"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse415"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse429"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse500"];
+                };
+            };
+        };
+    };
     customers_partial_update: {
         parameters: {
             query?: never;
@@ -15878,6 +16138,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomersAdjustBalanceCreateErrorResponse400"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse401"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse403"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse404"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse405"];
+                };
+            };
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse406"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse415"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse429"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse500"];
+                };
+            };
+        };
+    };
+    customers_merge_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this customer. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerMergeInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CustomerMergeInputRequest"];
+                "multipart/form-data": components["schemas"]["CustomerMergeInputRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerMergeResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomersMergeCreateErrorResponse400"];
                 };
             };
             401: {
@@ -16394,6 +16754,191 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomersUnbilledOrdersListErrorResponse400"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse401"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse403"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse404"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse405"];
+                };
+            };
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse406"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse415"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse429"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse500"];
+                };
+            };
+        };
+    };
+    customers_usage_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this customer. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerUsage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomersUsageRetrieveErrorResponse400"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse401"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse403"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse404"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse405"];
+                };
+            };
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse406"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse415"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse429"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse500"];
+                };
+            };
+        };
+    };
+    customers_duplicates_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateGroup"][];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomersDuplicatesListErrorResponse400"];
                 };
             };
             401: {
