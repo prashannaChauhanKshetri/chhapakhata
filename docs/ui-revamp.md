@@ -247,3 +247,17 @@ server, unlike the revamp.
   PAN, removes the other record and writes it to the activity log.
 - New endpoints: `POST /customers/{id}/merge/`, `GET /customers/{id}/usage/`,
   `GET /customers/duplicates/`, `DELETE /customers/{id}/`.
+
+## Home and sign-in pages (v2.32)
+
+Both pages were redrawn from the Figma pages "Home (public)" and "Sign in". The revamp
+had made `--ck-sidebar` white, which left the old sign-in panel and the home page's
+"Made for Nepal" band white-on-white.
+
+- One motif on both: the orange page of a khata, faintly ruled, with the double margin line.
+- Home: centred headline over the Orders screen on the khata band; the problems as a
+  before / after khata; four steps; a new "On the shop PC, and on your phone" section
+  (dashboard and a customer's khata on a phone); Made for Nepal on deep orange; contact
+  on the khata band. The app pictures are HTML (`HomePictures.tsx`), with made-up data.
+- Sign-in: the khata panel with a job slip on a computer, an orange band on a phone.
+  Signing in works as before; the heading is now "Sign in".
