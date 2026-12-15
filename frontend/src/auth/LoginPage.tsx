@@ -4,42 +4,82 @@ import {
   Box,
   Button,
   Group,
-  Paper,
   PasswordInput,
-  SimpleGrid,
   Stack,
   Text,
   TextInput,
   Title,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import {
-  IconAlertCircle,
-  IconArrowLeft,
-  IconBuildingWarehouse,
-  IconClipboardList,
-  IconFileInvoice,
-  IconLayoutKanban,
-  IconWifi,
-} from '@tabler/icons-react';
+import { IconAlertCircle, IconChevronLeft } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api, ensureCsrfCookie, unwrap } from '@/api/client';
 import { errorMessage } from '@/api/errors';
 import { goTo } from '@/app/publicNav';
-import { Logo, LogoMark } from '@/components/Logo';
+import { LogoMark } from '@/components/Logo';
 import { TextSizeControl } from '@/components/TextSizeControl';
 
 import { useAuth } from './AuthContext';
 import classes from './LoginPage.module.css';
 
-const FEATURES = [
-  { icon: IconClipboardList, title: 'Orders', text: 'Sq ft pricing, quotations, last rates' },
-  { icon: IconLayoutKanban, title: 'Production', text: 'Drag jobs from design to delivery' },
-  { icon: IconBuildingWarehouse, title: 'Stock', text: 'Every roll, every sq ft used' },
-  { icon: IconFileInvoice, title: 'Billing', text: 'Invoices, payments, customer dues' },
-];
+/** A job slip on the khata page: what the shop does all day, priced by the square foot. */
+function JobSlip() {
+  const { t } = useTranslation();
+  const lines: [string, string, string][] = [
+    [t('Star flex banner'), t('10 × 4 ft, 2 pcs = 80 sq ft'), 'Rs 2,800'],
+    [t('Eyelets'), t('16 pcs at Rs 5'), 'Rs 80'],
+    [t('Vinyl sticker'), t('3 × 2 ft, 1 pc = 6 sq ft'), 'Rs 420'],
+  ];
+  return (
+    <div className={classes.slip} aria-hidden="true">
+      <div className={classes.slipPart}>
+        <div className={classes.slipRow}>
+          <span className={classes.slipTitle}>{t('Order ORD-00142')}</span>
+          <span className={classes.slipMuted}>{t('29 Mangsir 2083')}</span>
+        </div>
+        <div className={classes.slipSub}>{t('Sagarmatha Stationers, Nepalgunj')}</div>
+      </div>
+      <div className={classes.slipPart}>
+        {lines.map(([item, detail, amount]) => (
+          <div key={item} className={classes.slipRow}>
+            <div>
+              <div className={classes.slipItem}>{item}</div>
+              <div className={classes.slipMuted}>{detail}</div>
+            </div>
+            <span className={classes.slipItem}>{amount}</span>
+          </div>
+        ))}
+      </div>
+      <div className={classes.slipPart}>
+        <div className={classes.slipRow}>
+          <span className={classes.slipItem}>{t('Total')}</span>
+          <span className={classes.slipTotal}>Rs 3,300</span>
+        </div>
+        <div className={classes.slipRow}>
+          <span className={classes.slipStatus}>{t('In production')}</span>
+          <span className={classes.slipSub}>{t('Paid Rs 1,000, due Rs 2,300')}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HomeLink({ light = false }: { light?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <Anchor
+      component="button"
+      className={classes.home}
+      data-light={light || undefined}
+      onClick={() => goTo('/')}
+    >
+      <IconChevronLeft size={16} />
+      {t('Home')}
+    </Anchor>
+  );
+}
 
 export function LoginPage() {
   const { t } = useTranslation();
@@ -75,95 +115,84 @@ export function LoginPage() {
 
   return (
     <Box className={classes.page}>
-      <Box className={classes.brandPanel} visibleFrom="md">
-        <div className={classes.brandContent}>
-          <Logo size={52} onDark />
-          <Title order={1} c="white" fz={32} lh={1.2} mt={36}>
-            {t('Your print shop, from counter to collection')}
-          </Title>
-          <Text c="slate.3" mt="sm" maw={420}>
-            {t('Orders, production, stock, billing and customer dues in one place.')}
-          </Text>
-          <SimpleGrid cols={2} spacing="sm" mt={32}>
-            {FEATURES.map(({ icon: Icon, title, text }) => (
-              <div key={title} className={classes.feature}>
-                <span className={classes.featureIcon} aria-hidden="true">
-                  <Icon size={18} stroke={1.75} />
-                </span>
-                <div>
-                  <Text size="sm" fw={600} c="white">
-                    {t(title)}
-                  </Text>
-                  <Text size="xs" c="slate.4" mt={2}>
-                    {t(text)}
-                  </Text>
-                </div>
-              </div>
-            ))}
-          </SimpleGrid>
+      {/* The orange khata page: a full panel on a computer, a band on a phone. */}
+      <div className={classes.brand}>
+        <div className={classes.bandBar}>
+          <HomeLink light />
+          <Box className={classes.textSize} data-light>
+            <TextSizeControl withLabel={false} />
+          </Box>
         </div>
-        <div className={classes.watermark} aria-hidden="true">
-          <LogoMark size={320} />
+        <div className={classes.logo}>
+          <span className={classes.logoTile}>
+            <LogoMark size={36} />
+          </span>
+          <span className={classes.wordmark}>ChhapaKhata</span>
         </div>
-        <div className={classes.footnote}>
-          <IconWifi size={14} />
+        <Title order={1} className={classes.headline}>
+          {t('Your print shop, from counter to collection')}
+        </Title>
+        <Text className={classes.sub}>
+          {t('Orders, production, stock, billing and customer dues in one place.')}
+        </Text>
+        <JobSlip />
+        <Text className={classes.footnote}>
           {t('Runs on the shop network and keeps working without internet.')}
+        </Text>
+      </div>
+
+      <main className={classes.formSide}>
+        <div className={classes.topBar}>
+          <HomeLink />
+          <Box className={classes.textSize}>
+            <TextSizeControl withLabel={false} />
+          </Box>
         </div>
-      </Box>
-      <Box className={classes.formPanel}>
-        <Anchor component="button" className={classes.home} size="sm" onClick={() => goTo('/')}>
-          <IconArrowLeft size={14} />
-          {t('Home')}
-        </Anchor>
-        <Box className={classes.textSize}>
-          <TextSizeControl withLabel={false} />
-        </Box>
-        <Box hiddenFrom="md" mb="lg" mt="xl">
-          <Logo size={40} />
-        </Box>
-        <Paper className={classes.card} withBorder p="xl">
-          <form onSubmit={submit} noValidate>
-            <Stack gap="md">
-              <div>
-                <Title order={2}>{t('Welcome back')}</Title>
-                <Text c="dimmed" size="sm" mt={4}>
-                  {t('Sign in with your personal staff account.')}
-                </Text>
-              </div>
-              {error && (
-                <Alert color="red" variant="light" icon={<IconAlertCircle size={18} />}>
-                  {error}
-                </Alert>
-              )}
-              <TextInput
-                label={t('Username')}
-                autoComplete="username"
-                autoFocus
-                {...form.getInputProps('username')}
-              />
-              <PasswordInput
-                label={t('Password')}
-                autoComplete="current-password"
-                {...form.getInputProps('password')}
-              />
-              <Button type="submit" loading={submitting} fullWidth size="md">
+        <form onSubmit={submit} noValidate className={classes.form}>
+          <Stack gap="lg">
+            <div>
+              <Title order={2} className={classes.title}>
                 {t('Sign in')}
-              </Button>
-              <Text size="xs" c="dimmed" ta="center">
-                {t('Forgot your password? Ask the owner to reset it.')}
+              </Title>
+              <Text className={classes.hint}>
+                {t('Use the username and password the owner gave you.')}
               </Text>
-            </Stack>
-          </form>
-        </Paper>
-        <Group gap="md" mt="lg">
-          <Anchor component="button" size="xs" c="dimmed" onClick={() => goTo('/terms')}>
+            </div>
+            {error && (
+              <Alert color="red" variant="light" icon={<IconAlertCircle size={18} />}>
+                {error}
+              </Alert>
+            )}
+            <TextInput
+              label={t('Username')}
+              size="md"
+              autoComplete="username"
+              autoFocus
+              {...form.getInputProps('username')}
+            />
+            <PasswordInput
+              label={t('Password')}
+              size="md"
+              autoComplete="current-password"
+              {...form.getInputProps('password')}
+            />
+            <Button type="submit" loading={submitting} fullWidth size="md">
+              {t('Sign in')}
+            </Button>
+            <Text size="sm" c="dimmed" ta="center">
+              {t('Forgot your password? Ask the owner to reset it.')}
+            </Text>
+          </Stack>
+        </form>
+        <Group gap="lg" className={classes.links}>
+          <Anchor component="button" size="sm" c="dimmed" onClick={() => goTo('/terms')}>
             {t('Terms')}
           </Anchor>
-          <Anchor component="button" size="xs" c="dimmed" onClick={() => goTo('/privacy')}>
+          <Anchor component="button" size="sm" c="dimmed" onClick={() => goTo('/privacy')}>
             {t('Privacy')}
           </Anchor>
         </Group>
-      </Box>
+      </main>
     </Box>
   );
 }

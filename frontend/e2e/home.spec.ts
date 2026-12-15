@@ -26,7 +26,7 @@ test('a visitor sees what ChhapaKhata does, how to get it, and can sign in', asy
   // Signing out shows the sign-in page, not the home page.
   await page.getByRole('button', { name: 'Account menu' }).click();
   await page.getByRole('menuitem', { name: /Sign out/ }).click();
-  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
 });
 

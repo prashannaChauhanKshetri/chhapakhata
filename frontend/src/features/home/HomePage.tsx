@@ -1,18 +1,13 @@
-import { Button, Group, SimpleGrid, Text, Title } from '@mantine/core';
+import { Button, Text, Title } from '@mantine/core';
 import {
-  IconArrowRight,
   IconBuildingWarehouse,
   IconCalendarEvent,
   IconCash,
-  IconCloudLock,
-  IconDeviceMobile,
+  IconCheck,
   IconFileInvoice,
-  IconLock,
   IconMail,
   IconNotebook,
-  IconPrinter,
   IconReceipt2,
-  IconShieldCheck,
   IconUsers,
 } from '@tabler/icons-react';
 
@@ -20,6 +15,7 @@ import { goTo } from '@/app/publicNav';
 
 import { ContactButton, EMAIL } from './ContactButton';
 import classes from './HomePage.module.css';
+import { DevicesPicture, OrdersPicture } from './HomePictures';
 import { PublicFooter, PublicNav } from './PublicChrome';
 
 /** What goes wrong in a busy agency, and what ChhapaKhata does about it. */
@@ -58,26 +54,17 @@ const PROBLEMS = [
 ];
 
 const STEPS = [
-  {
-    no: '01',
-    title: 'Counter',
-    text: 'Take the order. The price is there before the customer asks.',
-  },
-  {
-    no: '02',
-    title: 'Press',
-    text: 'Follow each job to delivery, with the roll it was printed on.',
-  },
-  {
-    no: '03',
-    title: 'Bill',
-    text: 'One click: a proper tax invoice, on A4, A5 or a 3-inch printer.',
-  },
-  {
-    no: '04',
-    title: 'Khata',
-    text: 'Paid, part paid or udhar: the customer’s balance is always right.',
-  },
+  { title: 'Counter', text: 'Take the order. The price is there before the customer asks.' },
+  { title: 'Press', text: 'Follow each job to delivery, with the roll it was printed on.' },
+  { title: 'Bill', text: 'One click: a proper tax invoice, on A4, A5 or a 3-inch printer.' },
+  { title: 'Khata', text: 'Paid, part paid or udhar: the customer’s balance is always right.' },
+];
+
+const DEVICES = [
+  'This month’s sales and money to collect, at a glance',
+  'Each customer’s khata, ready to show or send',
+  'Receive a payment from your phone',
+  'A personal login for each person',
 ];
 
 const NEPAL = [
@@ -104,10 +91,10 @@ const NEPAL = [
 ];
 
 const TRUST = [
-  { icon: IconDeviceMobile, text: 'On the shop PC and on your phone' },
-  { icon: IconLock, text: 'A personal login for each person' },
-  { icon: IconShieldCheck, text: 'Your shop’s data seen by your shop only' },
-  { icon: IconCloudLock, text: 'Backed up every night, encrypted' },
+  'On the shop PC and on your phone',
+  'A personal login for each person',
+  'Your shop’s data seen by your shop only',
+  'Backed up every night, encrypted',
 ];
 
 /** The page a visitor sees at the bare address before signing in. */
@@ -125,112 +112,62 @@ export function HomePage() {
       />
 
       <main>
-        {/* Hero ------------------------------------------------------------------------ */}
-        <section className={`${classes.wrap} ${classes.hero}`}>
-          <div className={classes.heroText}>
-            <Text className={classes.eyebrow}>
+        {/* Hero: the promise, then the Orders screen on the khata band ------------------ */}
+        <section className={classes.hero}>
+          <div className={`${classes.wrap} ${classes.heroText}`}>
+            <Text className={classes.kicker}>
               For advertising agencies and print shops in Nepal
             </Text>
             <Title order={1} className={classes.heroTitle}>
               Every job and every rupee, from counter to collection.
             </Title>
             <Text className={classes.lead}>
-              <b>ChhapaKhata</b> (छापाखाता) is the account book for flex, banner, signboard and
-              print work. Price a job by the square foot, bill it in Miti with VAT, and always know
-              who still owes you.
+              ChhapaKhata (छापाखाता) is the account book for flex, banner, signboard and print work.
+              Price a job by the square foot, bill it in Miti with VAT, and always know who still
+              owes you.
             </Text>
-            <Group gap="sm" mt={32} className={classes.ctas}>
-              <ContactButton size="md" rightSection={<IconArrowRight size={18} />}>
-                Get it for your shop
-              </ContactButton>
-              <Button size="md" variant="default" onClick={signIn}>
+            <div className={classes.ctas}>
+              <ContactButton size="lg">Get it for your shop</ContactButton>
+              <Button size="lg" variant="default" onClick={signIn}>
                 Sign in
               </Button>
-            </Group>
-            <Text size="sm" c="dimmed" mt="md">
-              Bikram Sambat · VAT 13 % · PC and phone
-            </Text>
+            </div>
           </div>
-
-          <div className={classes.heroArt} aria-hidden="true">
-            <div className={classes.slot} />
-            <div className={classes.feed}>
-              <div className={classes.bill}>
-                <div className={classes.cmyk}>
-                  <span style={{ background: '#00AEEF' }} />
-                  <span style={{ background: '#EC008C' }} />
-                  <span style={{ background: '#FFF200' }} />
-                  <span style={{ background: '#231F20' }} />
-                </div>
-                <div className={classes.billHead}>
-                  <div>
-                    <div className={classes.billKind}>TAX INVOICE</div>
-                    <div className={classes.billNo}>INV-2083/84-0142</div>
-                  </div>
-                  <div className={classes.billDate}>
-                    Miti 2083.08.11
-                    <br />
-                    Himal Tent House
-                  </div>
-                </div>
-                <div className={classes.line}>
-                  <span>
-                    Star Flex
-                    <small>6 × 3 ft · 18 sq ft × Rs 45</small>
-                  </span>
-                  <span>810.00</span>
-                </div>
-                <div className={classes.line}>
-                  <span>
-                    Eyelets
-                    <small>8 pcs × Rs 10</small>
-                  </span>
-                  <span>80.00</span>
-                </div>
-                <div className={classes.sums}>
-                  <span>Sub-total</span>
-                  <span>890.00</span>
-                  <span>VAT 13 %</span>
-                  <span>115.70</span>
-                </div>
-                <div className={classes.total}>
-                  <span>Total</span>
-                  <span>Rs. 1,005.70</span>
-                </div>
-                <div className={classes.words}>One thousand five rupees and seventy paisa only</div>
-                <div className={classes.stamp}>
-                  <div>PAID</div>
-                  <div className={classes.stampSub}>भुक्तानी भयो</div>
-                </div>
-              </div>
+          <div className={classes.showcase}>
+            <div className={`${classes.khata} ${classes.showcaseBand}`} aria-hidden="true" />
+            <div className={classes.wrap}>
+              <OrdersPicture />
             </div>
           </div>
         </section>
 
-        {/* The problem ------------------------------------------------------------------- */}
+        {/* The problem, as a page of the khata: before and after -------------------------- */}
         <section id="problem" className={classes.section}>
           <div className={classes.wrap}>
             <div className={classes.sectionHead}>
-              <Text className={classes.eyebrow}>The problem</Text>
               <Title order={2} className={classes.sectionTitle}>
                 Busy shops lose money in small ways, every day.
               </Title>
-              <Text c="dimmed" maw={560}>
+              <Text className={classes.sectionLead}>
                 Not in one big mistake: in a rate quoted too low, an udhar nobody chased, a roll
                 that went missing. ChhapaKhata closes those gaps.
               </Text>
             </div>
-            <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="lg">
+            <div className={classes.book}>
+              <div className={`${classes.bookRow} ${classes.bookHead}`} aria-hidden="true">
+                <span>Before</span>
+                <span className={classes.bookAfterHead}>With ChhapaKhata</span>
+              </div>
               {PROBLEMS.map(({ icon: Icon, before, after }) => (
-                <div key={before} className={classes.problem}>
-                  <span className={classes.problemIcon}>
-                    <Icon size={20} stroke={1.75} />
-                  </span>
-                  <Text className={classes.before}>{before}</Text>
-                  <Text className={classes.after}>{after}</Text>
+                <div key={before} className={classes.bookRow}>
+                  <p className={classes.before}>
+                    <Icon size={20} stroke={1.75} aria-hidden="true" />
+                    <s>{before}</s>
+                  </p>
+                  <p className={classes.after}>{after}</p>
                 </div>
               ))}
-            </SimpleGrid>
+            </div>
           </div>
         </section>
 
@@ -238,24 +175,47 @@ export function HomePage() {
         <section id="how" className={`${classes.section} ${classes.tinted}`}>
           <div className={classes.wrap}>
             <div className={classes.sectionHead}>
-              <Text className={classes.eyebrow}>How it works</Text>
               <Title order={2} className={classes.sectionTitle}>
                 One job, four stops, nothing written twice.
               </Title>
             </div>
             <ol className={classes.steps}>
-              {STEPS.map((s) => (
-                <li key={s.no} className={classes.step}>
-                  <span className={classes.stepNo}>{s.no}</span>
-                  <Text fw={700} size="lg">
-                    {s.title}
-                  </Text>
-                  <Text c="dimmed" size="sm" mt={4}>
-                    {s.text}
-                  </Text>
+              {STEPS.map((s, i) => (
+                <li key={s.title} className={classes.step}>
+                  <span className={classes.stepNo} data-last={i === STEPS.length - 1 || undefined}>
+                    {i + 1}
+                  </span>
+                  <Text className={classes.stepTitle}>{s.title}</Text>
+                  <Text className={classes.stepText}>{s.text}</Text>
                 </li>
               ))}
             </ol>
+          </div>
+        </section>
+
+        {/* On the PC and the phone ---------------------------------------------------------- */}
+        <section className={classes.section}>
+          <div className={`${classes.wrap} ${classes.devices}`}>
+            <DevicesPicture />
+            <div>
+              <Title order={2} className={classes.sectionTitle}>
+                On the shop PC, and on your phone.
+              </Title>
+              <Text className={classes.sectionLead}>
+                Staff take orders and print bills at the counter. You see the day’s sales and who
+                owes what from anywhere.
+              </Text>
+              <ul className={classes.ticks}>
+                {DEVICES.map((d) => (
+                  <li key={d}>
+                    <span className={classes.tick} aria-hidden="true">
+                      <IconCheck size={14} stroke={2.25} />
+                    </span>
+                    {d}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </section>
 
@@ -263,53 +223,50 @@ export function HomePage() {
         <section className={classes.nepal}>
           <div className={classes.wrap}>
             <div className={classes.sectionHead}>
-              <Text className={classes.eyebrowDark}>Made for Nepal</Text>
-              <Title order={2} className={classes.sectionTitle} c="white">
+              <Title order={2} className={classes.sectionTitle}>
                 Built around how shops here actually work.
               </Title>
             </div>
-            <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="lg">
+            <div className={classes.nepalGrid}>
               {NEPAL.map(({ icon: Icon, title, text }) => (
                 <div key={title} className={classes.nepalItem}>
-                  <Icon size={22} stroke={1.75} className={classes.nepalIcon} />
-                  <Text fw={600} c="white" mt="sm">
-                    {title}
-                  </Text>
-                  <Text size="sm" c="slate.4" mt={4}>
-                    {text}
-                  </Text>
+                  <Icon size={24} stroke={1.75} className={classes.nepalIcon} />
+                  <Text className={classes.nepalTitle}>{title}</Text>
+                  <Text className={classes.nepalText}>{text}</Text>
                 </div>
               ))}
-            </SimpleGrid>
-            <div className={classes.trust}>
-              {TRUST.map(({ icon: Icon, text }) => (
-                <span key={text} className={classes.trustItem}>
-                  <Icon size={16} stroke={1.75} />
-                  {text}
-                </span>
-              ))}
             </div>
+            <ul className={classes.trust}>
+              {TRUST.map((text) => (
+                <li key={text}>
+                  <IconCheck size={16} stroke={2} aria-hidden="true" />
+                  {text}
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
-        {/* Contact --------------------------------------------------------------------- */}
-        <section id="contact" className={classes.section}>
+        {/* Contact, on the khata band ------------------------------------------------------- */}
+        <section id="contact" className={`${classes.khata} ${classes.contact}`}>
           <div className={classes.wrap}>
-            <div className={classes.contact}>
-              <div className={classes.contactBar} aria-hidden="true" />
-              <IconPrinter size={30} stroke={1.5} className={classes.contactIcon} />
-              <Title order={2} className={classes.sectionTitle}>
-                Run an advertising agency or a print shop?
-              </Title>
-              <Text c="dimmed" maw={520} mx="auto">
-                Write to me. I will set ChhapaKhata up with your own rates, customers and old
-                records, and show your staff how to use it.
-              </Text>
-              <ContactButton size="md" mt="xl" leftSection={<IconMail size={18} />}>
-                Email me
-              </ContactButton>
-              <Text className={classes.email}>{EMAIL}</Text>
-            </div>
+            <Title order={2} className={classes.contactTitle}>
+              Run an advertising agency or a print shop?
+            </Title>
+            <Text className={classes.contactText}>
+              Write to me. I will set ChhapaKhata up with your own rates, customers and old records,
+              and show your staff how to use it.
+            </Text>
+            <ContactButton
+              size="lg"
+              variant="white"
+              mt="xl"
+              leftSection={<IconMail size={18} />}
+              className={classes.contactButton}
+            >
+              Email me
+            </ContactButton>
+            <Text className={classes.email}>{EMAIL}</Text>
           </div>
         </section>
       </main>
