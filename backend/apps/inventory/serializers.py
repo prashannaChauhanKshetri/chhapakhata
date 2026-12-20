@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from decimal import Decimal
 
 from rest_framework import serializers
@@ -18,6 +19,7 @@ from .models import (
 )
 
 QTY = {"max_digits": 12, "decimal_places": 2}
+MAX_PURCHASE_BILL_BYTES = 10 * 1024 * 1024
 
 
 class StockItemSerializer(serializers.ModelSerializer):
@@ -123,7 +125,12 @@ class PurchaseSerializer(serializers.ModelSerializer):
     supplier_name = serializers.CharField(source="supplier.name", read_only=True)
     purchase_date_bs = BSDateField(source="purchase_date")
     created_by = UserRefSerializer(read_only=True)
-    lines = PurchaseLineSerializer(many=True, read_only=True)
+    lines = PurchaseLineSerializer(source="active_lines", many=True, read_only=True)
+    bill_image = serializers.SerializerMethodField()
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+
+    def get_bill_image(self, obj: Purchase) -> str | None:
+        return f"/api/v1/purchases/{obj.pk}/bill-image/" if obj.bill_image else None
 
     class Meta:
         model = Purchase
@@ -135,12 +142,27 @@ class PurchaseSerializer(serializers.ModelSerializer):
             "purchase_date",
             "purchase_date_bs",
             "bill_no",
+            "bill_image",
             "notes",
+            "status",
+            "status_label",
             "total_amount",
             "created_by",
             "created_at",
             "lines",
         ]
+
+
+class PurchaseLinesField(serializers.ListField):
+    def to_internal_value(self, data):
+        if isinstance(data, (list, tuple)) and len(data) == 1 and isinstance(data[0], str):
+            data = data[0]
+        if isinstance(data, str):
+            try:
+                data = json.loads(data)
+            except json.JSONDecodeError as exc:
+                raise serializers.ValidationError("Enter purchase lines as valid JSON.") from exc
+        return super().to_internal_value(data)
 
 
 class PurchaseLineInputSerializer(serializers.Serializer):
@@ -165,7 +187,22 @@ class PurchaseInputSerializer(serializers.Serializer):
     purchase_date = serializers.DateField()
     bill_no = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
     notes = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
-    lines = PurchaseLineInputSerializer(many=True)
+    lines = PurchaseLinesField(child=PurchaseLineInputSerializer(), required=False, default=list)
+    bill_image = serializers.ImageField(required=False, allow_null=True, write_only=True)
+
+    def validate_bill_image(self, value):
+        if value and value.size > MAX_PURCHASE_BILL_BYTES:
+            raise serializers.ValidationError("Choose a bill photo smaller than 10 MB.")
+        return value
+
+    def validate(self, attrs):
+        if not attrs.get("lines"):
+            image = attrs.get("bill_image")
+            if not image and not getattr(self.instance, "bill_image", None):
+                raise serializers.ValidationError(
+                    {"bill_image": "Attach a bill photo to save a purchase without item lines."}
+                )
+        return attrs
 
 
 class StockMovementSerializer(serializers.ModelSerializer):
@@ -174,6 +211,12 @@ class StockMovementSerializer(serializers.ModelSerializer):
     movement_type_label = serializers.CharField(source="get_movement_type_display", read_only=True)
     roll_code = serializers.CharField(source="roll.code", read_only=True, default=None)
     job_no = serializers.CharField(source="job.job_no", read_only=True, default=None)
+    order_no = serializers.CharField(
+        source="order_item.order.order_no", read_only=True, default=None
+    )
+    order_item_line_no = serializers.IntegerField(
+        source="order_item.line_no", read_only=True, default=None
+    )
     created_by = UserRefSerializer(read_only=True)
     created_at_bs = BSDateField(source="created_at")
 
@@ -193,6 +236,8 @@ class StockMovementSerializer(serializers.ModelSerializer):
             "roll_balance_after",
             "job",
             "job_no",
+            "order_no",
+            "order_item_line_no",
             "reason",
             "created_by",
             "created_at",

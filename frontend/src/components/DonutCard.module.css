@@ -6,6 +6,32 @@
   flex-shrink: 0;
 }
 
+.tooltip {
+  max-width: min(320px, calc(100vw - 32px));
+}
+
+.tooltipItem {
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.tooltipItemBody {
+  flex: 1;
+  min-width: 0;
+  margin-inline-end: 0;
+}
+
+.tooltipItemName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+.tooltipItemData {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 /* The figure in the hole; clicks pass through to the segments under it. */
 .centre {
   position: absolute;

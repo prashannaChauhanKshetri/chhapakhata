@@ -80,7 +80,9 @@ class _CatalogViewSet(viewsets.ModelViewSet):
 class MediaTypeViewSet(_CatalogViewSet):
     """Items on the rate card, priced per sq ft or per piece."""
 
-    queryset = MediaType.objects.select_related("material")
+    queryset = MediaType.objects.select_related("material").prefetch_related(
+        "material_recipes__stock_item"
+    )
     serializer_class = MediaTypeSerializer
     entity = "media_type"
 

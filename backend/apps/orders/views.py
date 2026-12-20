@@ -21,6 +21,7 @@ from apps.core.params import output_format, parse_range
 from apps.core.permissions import Perm
 from apps.core.serializers import ReasonSerializer
 from apps.customers.models import Customer
+from apps.inventory.services import record_order_materials
 from apps.production.models import Job
 from apps.production.selectors import job_progress_annotations
 from apps.reports.exporters import report_to_xlsx
@@ -34,6 +35,7 @@ from .serializers import (
     OrderDetailsEditSerializer,
     OrderDetailSerializer,
     OrderListSerializer,
+    OrderMaterialsWriteSerializer,
     OrderWriteSerializer,
     PricePreviewRequestSerializer,
     PricePreviewSerializer,
@@ -152,6 +154,7 @@ class OrderViewSet(
         "price_preview": Perm.ORDERS_VIEW,
         "confirm": Perm.ORDERS_MANAGE,
         "cancel": Perm.ORDERS_MANAGE,
+        "materials": Perm.INVENTORY_RECORD_USAGE,
         "deliver": Perm.ORDERS_MANAGE,
         "details": Perm.ORDERS_MANAGE,
         "print_orders": Perm.DOCUMENTS_ISSUE,
@@ -179,7 +182,16 @@ class OrderViewSet(
             qs = qs.prefetch_related(
                 Prefetch(
                     "items",
-                    queryset=OrderItem.objects.select_related("job").prefetch_related("addons"),
+                    queryset=OrderItem.objects.select_related(
+                        "job", "media_type", "media_type__material"
+                    ).prefetch_related(
+                        "addons",
+                        "material_requirements__stock_item",
+                        "stock_movements__stock_item",
+                        "stock_movements__roll",
+                        "job__stock_movements__stock_item",
+                        "job__stock_movements__roll",
+                    ),
                 ),
                 "payments",
                 "invoices",
@@ -199,7 +211,16 @@ class OrderViewSet(
             .prefetch_related(
                 Prefetch(
                     "items",
-                    queryset=OrderItem.objects.select_related("job").prefetch_related("addons"),
+                    queryset=OrderItem.objects.select_related(
+                        "job", "media_type", "media_type__material"
+                    ).prefetch_related(
+                        "addons",
+                        "material_requirements__stock_item",
+                        "stock_movements__stock_item",
+                        "stock_movements__roll",
+                        "job__stock_movements__stock_item",
+                        "job__stock_movements__roll",
+                    ),
                 ),
                 "payments",
                 "invoices",
@@ -348,6 +369,20 @@ class OrderViewSet(
     def confirm(self, request, pk=None):
         """Confirm a quotation; opens one production job per item."""
         order = services.confirm_order(order=self.get_object(), user=request.user, request=request)
+        return self._detail(order)
+
+    @extend_schema(request=OrderMaterialsWriteSerializer, responses=OrderDetailSerializer)
+    @action(detail=True, methods=["post"])
+    def materials(self, request, pk=None):
+        order = self.get_object()
+        serializer = OrderMaterialsWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        record_order_materials(
+            order=order,
+            user=request.user,
+            lines=serializer.validated_data["lines"],
+            request=request,
+        )
         return self._detail(order)
 
     @extend_schema(request=ReasonSerializer, responses=OrderDetailSerializer)

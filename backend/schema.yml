@@ -10834,6 +10834,165 @@ paths:
                 type: string
                 format: binary
           description: ''
+  /api/v1/orders/{id}/materials/:
+    post:
+      operationId: orders_materials_create
+      description: Quotations and orders. Status changes go through explicit actions.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this order.
+        required: true
+      tags:
+      - orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderMaterialsWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderMaterialsWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderMaterialsWriteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrdersMaterialsCreateErrorResponse400'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+              examples:
+                AuthenticationFailed:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: authentication_failed
+                      detail: Incorrect authentication credentials.
+                      attr: null
+                NotAuthenticated:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_authenticated
+                      detail: Authentication credentials were not provided.
+                      attr: null
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+              examples:
+                PermissionDenied:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: permission_denied
+                      detail: You do not have permission to perform this action.
+                      attr: null
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse404'
+              examples:
+                NotFound:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_found
+                      detail: Not found.
+                      attr: null
+          description: ''
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse405'
+              examples:
+                MethodNotAllowed:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: method_not_allowed
+                      detail: Method "get" not allowed.
+                      attr: null
+          description: ''
+        '406':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse406'
+              examples:
+                NotAcceptable:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_acceptable
+                      detail: Could not satisfy the request Accept header.
+                      attr: null
+          description: ''
+        '415':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse415'
+              examples:
+                UnsupportedMediaType:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: unsupported_media_type
+                      detail: Unsupported media type "application/json" in request.
+                      attr: null
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+              examples:
+                Throttled:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: throttled
+                      detail: Request was throttled.
+                      attr: null
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+              examples:
+                APIException:
+                  value:
+                    type: server_error
+                    errors:
+                    - code: error
+                      detail: A server error occurred.
+                      attr: null
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+          description: ''
   /api/v1/orders/{id}/quotation-pdf/:
     get:
       operationId: orders_quotation_pdf_retrieve
@@ -12464,10 +12623,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PurchaseInputRequest'
-          application/x-www-form-urlencoded:
+          multipart/form-data:
             schema:
               $ref: '#/components/schemas/PurchaseInputRequest'
-          multipart/form-data:
+          application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/PurchaseInputRequest'
         required: true
@@ -12751,6 +12910,469 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Purchase'
+          description: ''
+    put:
+      operationId: purchases_update
+      description: Stock received from suppliers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this purchase.
+        required: true
+      tags:
+      - purchases
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseInputRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchasesUpdateErrorResponse400'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+              examples:
+                AuthenticationFailed:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: authentication_failed
+                      detail: Incorrect authentication credentials.
+                      attr: null
+                NotAuthenticated:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_authenticated
+                      detail: Authentication credentials were not provided.
+                      attr: null
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+              examples:
+                PermissionDenied:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: permission_denied
+                      detail: You do not have permission to perform this action.
+                      attr: null
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse404'
+              examples:
+                NotFound:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_found
+                      detail: Not found.
+                      attr: null
+          description: ''
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse405'
+              examples:
+                MethodNotAllowed:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: method_not_allowed
+                      detail: Method "get" not allowed.
+                      attr: null
+          description: ''
+        '406':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse406'
+              examples:
+                NotAcceptable:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_acceptable
+                      detail: Could not satisfy the request Accept header.
+                      attr: null
+          description: ''
+        '415':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse415'
+              examples:
+                UnsupportedMediaType:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: unsupported_media_type
+                      detail: Unsupported media type "application/json" in request.
+                      attr: null
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+              examples:
+                Throttled:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: throttled
+                      detail: Request was throttled.
+                      attr: null
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+              examples:
+                APIException:
+                  value:
+                    type: server_error
+                    errors:
+                    - code: error
+                      detail: A server error occurred.
+                      attr: null
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Purchase'
+          description: ''
+    patch:
+      operationId: purchases_partial_update
+      description: Stock received from suppliers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this purchase.
+        required: true
+      tags:
+      - purchases
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPurchaseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPurchaseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPurchaseRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchasesPartialUpdateErrorResponse400'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+              examples:
+                AuthenticationFailed:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: authentication_failed
+                      detail: Incorrect authentication credentials.
+                      attr: null
+                NotAuthenticated:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_authenticated
+                      detail: Authentication credentials were not provided.
+                      attr: null
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+              examples:
+                PermissionDenied:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: permission_denied
+                      detail: You do not have permission to perform this action.
+                      attr: null
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse404'
+              examples:
+                NotFound:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_found
+                      detail: Not found.
+                      attr: null
+          description: ''
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse405'
+              examples:
+                MethodNotAllowed:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: method_not_allowed
+                      detail: Method "get" not allowed.
+                      attr: null
+          description: ''
+        '406':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse406'
+              examples:
+                NotAcceptable:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_acceptable
+                      detail: Could not satisfy the request Accept header.
+                      attr: null
+          description: ''
+        '415':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse415'
+              examples:
+                UnsupportedMediaType:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: unsupported_media_type
+                      detail: Unsupported media type "application/json" in request.
+                      attr: null
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+              examples:
+                Throttled:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: throttled
+                      detail: Request was throttled.
+                      attr: null
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+              examples:
+                APIException:
+                  value:
+                    type: server_error
+                    errors:
+                    - code: error
+                      detail: A server error occurred.
+                      attr: null
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Purchase'
+          description: ''
+  /api/v1/purchases/{id}/bill-image/:
+    get:
+      operationId: purchases_bill_image_retrieve
+      description: Stock received from suppliers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this purchase.
+        required: true
+      tags:
+      - purchases
+      security:
+      - cookieAuth: []
+      responses:
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchasesBillImageRetrieveErrorResponse400'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+              examples:
+                AuthenticationFailed:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: authentication_failed
+                      detail: Incorrect authentication credentials.
+                      attr: null
+                NotAuthenticated:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_authenticated
+                      detail: Authentication credentials were not provided.
+                      attr: null
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+              examples:
+                PermissionDenied:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: permission_denied
+                      detail: You do not have permission to perform this action.
+                      attr: null
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse404'
+              examples:
+                NotFound:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_found
+                      detail: Not found.
+                      attr: null
+          description: ''
+        '405':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse405'
+              examples:
+                MethodNotAllowed:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: method_not_allowed
+                      detail: Method "get" not allowed.
+                      attr: null
+          description: ''
+        '406':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse406'
+              examples:
+                NotAcceptable:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: not_acceptable
+                      detail: Could not satisfy the request Accept header.
+                      attr: null
+          description: ''
+        '415':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse415'
+              examples:
+                UnsupportedMediaType:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: unsupported_media_type
+                      detail: Unsupported media type "application/json" in request.
+                      attr: null
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+              examples:
+                Throttled:
+                  value:
+                    type: client_error
+                    errors:
+                    - code: throttled
+                      detail: Request was throttled.
+                      attr: null
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+              examples:
+                APIException:
+                  value:
+                    type: server_error
+                    errors:
+                    - code: error
+                      detail: A server error occurred.
+                      attr: null
+          description: ''
+        '200':
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
           description: ''
   /api/v1/reports/:
     get:
@@ -18040,6 +18662,10 @@ paths:
           * `consumption` - Used in job
           * `wastage` - Wastage
           * `adjustment` - Adjustment
+      - in: query
+        name: order
+        schema:
+          type: number
       - name: ordering
         required: false
         in: query
@@ -22702,7 +23328,7 @@ components:
           type: string
           maxLength: 80
         basis:
-          $ref: '#/components/schemas/BasisEnum'
+          $ref: '#/components/schemas/Basis50fEnum'
         basis_label:
           type: string
           readOnly: true
@@ -22751,7 +23377,7 @@ components:
           minLength: 1
           maxLength: 80
         basis:
-          $ref: '#/components/schemas/BasisEnum'
+          $ref: '#/components/schemas/Basis50fEnum'
         rate:
           type: string
           format: decimal
@@ -24180,7 +24806,7 @@ components:
         * `running` - Running
         * `success` - Succeeded
         * `failed` - Failed
-    BasisEnum:
+    Basis50fEnum:
       enum:
       - fixed
       - per_piece
@@ -29725,6 +30351,14 @@ components:
       - date
       - staff
       - status
+    MaterialDeductionModeEnum:
+      enum:
+      - automatic
+      - manual
+      type: string
+      description: |-
+        * `automatic` - Automatic
+        * `manual` - Manual
     MaterialInputRequest:
       type: object
       properties:
@@ -29870,6 +30504,10 @@ components:
         material_name:
           type: string
           readOnly: true
+        material_recipes:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaTypeMaterialRecipe'
         description:
           type: string
           maxLength: 255
@@ -29890,6 +30528,7 @@ components:
       - is_active
       - material
       - material_name
+      - material_recipes
       - min_sqft
       - name
       - pricing_unit
@@ -29897,6 +30536,46 @@ components:
       - rate
       - sort_order
       - updated_at
+    MediaTypeMaterialRecipe:
+      type: object
+      properties:
+        stock_item:
+          type: integer
+        basis:
+          $ref: '#/components/schemas/MediaTypeMaterialRecipeBasisEnum'
+        quantity_per_basis:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - basis
+      - quantity_per_basis
+      - stock_item
+    MediaTypeMaterialRecipeBasisEnum:
+      enum:
+      - piece
+      - sqft
+      - line
+      type: string
+      description: |-
+        * `piece` - Per piece
+        * `sqft` - Per sq ft
+        * `line` - Once per order line
+    MediaTypeMaterialRecipeRequest:
+      type: object
+      properties:
+        stock_item:
+          type: integer
+        basis:
+          $ref: '#/components/schemas/MediaTypeMaterialRecipeBasisEnum'
+        quantity_per_basis:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - basis
+      - quantity_per_basis
+      - stock_item
     MediaTypeRequest:
       type: object
       properties:
@@ -29921,6 +30600,10 @@ components:
         material:
           type: integer
           nullable: true
+        material_recipes:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaTypeMaterialRecipeRequest'
         description:
           type: string
           maxLength: 255
@@ -29969,6 +30652,11 @@ components:
       - $ref: '#/components/schemas/MediaTypesCreateRateErrorComponent'
       - $ref: '#/components/schemas/MediaTypesCreateMinSqftErrorComponent'
       - $ref: '#/components/schemas/MediaTypesCreateMaterialErrorComponent'
+      - $ref: '#/components/schemas/MediaTypesCreateMaterialRecipesNonFieldErrorsErrorComponent'
+      - $ref: '#/components/schemas/MediaTypesCreateMaterialRecipesINDEXNonFieldErrorsErrorComponent'
+      - $ref: '#/components/schemas/MediaTypesCreateMaterialRecipesINDEXStockItemErrorComponent'
+      - $ref: '#/components/schemas/MediaTypesCreateMaterialRecipesINDEXBasisErrorComponent'
+      - $ref: '#/components/schemas/MediaTypesCreateMaterialRecipesINDEXQuantityPerBasisErrorComponent'
       - $ref: '#/components/schemas/MediaTypesCreateDescriptionErrorComponent'
       - $ref: '#/components/schemas/MediaTypesCreateIsActiveErrorComponent'
       - $ref: '#/components/schemas/MediaTypesCreateSortOrderErrorComponent'
@@ -29981,6 +30669,11 @@ components:
           rate: '#/components/schemas/MediaTypesCreateRateErrorComponent'
           min_sqft: '#/components/schemas/MediaTypesCreateMinSqftErrorComponent'
           material: '#/components/schemas/MediaTypesCreateMaterialErrorComponent'
+          material_recipes.non_field_errors: '#/components/schemas/MediaTypesCreateMaterialRecipesNonFieldErrorsErrorComponent'
+          material_recipes.INDEX.non_field_errors: '#/components/schemas/MediaTypesCreateMaterialRecipesINDEXNonFieldErrorsErrorComponent'
+          material_recipes.INDEX.stock_item: '#/components/schemas/MediaTypesCreateMaterialRecipesINDEXStockItemErrorComponent'
+          material_recipes.INDEX.basis: '#/components/schemas/MediaTypesCreateMaterialRecipesINDEXBasisErrorComponent'
+          material_recipes.INDEX.quantity_per_basis: '#/components/schemas/MediaTypesCreateMaterialRecipesINDEXQuantityPerBasisErrorComponent'
           description: '#/components/schemas/MediaTypesCreateDescriptionErrorComponent'
           is_active: '#/components/schemas/MediaTypesCreateIsActiveErrorComponent'
           sort_order: '#/components/schemas/MediaTypesCreateSortOrderErrorComponent'
@@ -30031,6 +30724,134 @@ components:
           description: |-
             * `does_not_exist` - does_not_exist
             * `incorrect_type` - incorrect_type
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    MediaTypesCreateMaterialRecipesINDEXBasisErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - material_recipes.INDEX.basis
+          type: string
+          description: '* `material_recipes.INDEX.basis` - material_recipes.INDEX.basis'
+        code:
+          enum:
+          - invalid_choice
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `invalid_choice` - invalid_choice
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    MediaTypesCreateMaterialRecipesINDEXNonFieldErrorsErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - material_recipes.INDEX.non_field_errors
+          type: string
+          description: '* `material_recipes.INDEX.non_field_errors` - material_recipes.INDEX.non_field_errors'
+        code:
+          enum:
+          - invalid
+          - 'null'
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `null` - null
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    MediaTypesCreateMaterialRecipesINDEXQuantityPerBasisErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - material_recipes.INDEX.quantity_per_basis
+          type: string
+          description: '* `material_recipes.INDEX.quantity_per_basis` - material_recipes.INDEX.quantity_per_basis'
+        code:
+          enum:
+          - invalid
+          - max_decimal_places
+          - max_digits
+          - max_string_length
+          - max_whole_digits
+          - min_value
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `max_decimal_places` - max_decimal_places
+            * `max_digits` - max_digits
+            * `max_string_length` - max_string_length
+            * `max_whole_digits` - max_whole_digits
+            * `min_value` - min_value
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    MediaTypesCreateMaterialRecipesINDEXStockItemErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - material_recipes.INDEX.stock_item
+          type: string
+          description: '* `material_recipes.INDEX.stock_item` - material_recipes.INDEX.stock_item'
+        code:
+          enum:
+          - does_not_exist
+          - incorrect_type
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `does_not_exist` - does_not_exist
+            * `incorrect_type` - incorrect_type
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    MediaTypesCreateMaterialRecipesNonFieldErrorsErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - material_recipes.non_field_errors
+          type: string
+          description: '* `material_recipes.non_field_errors` - material_recipes.non_field_errors'
+        code:
+          enum:
+          - not_a_list
+          - 'null'
+          type: string
+          description: |-
+            * `not_a_list` - not_a_list
+            * `null` - null
         detail:
           type: string
       required:
@@ -30314,6 +31135,11 @@ components:
       - $ref: '#/components/schemas/MediaTypesPartialUpdateRateErrorComponent'
       - $ref: '#/components/schemas/MediaTypesPartialUpdateMinSqftErrorComponent'
       - $ref: '#/components/schemas/MediaTypesPartialUpdateMaterialErrorComponent'
+      - $ref: '#/components/schemas/MediaTypesPartialUpdateMaterialRecipesNonFieldErrorsErrorComponent'
+      - $ref: '#/components/schemas/MediaTypesPartialUpdateMaterialRecipesINDEXNonFieldErrorsErrorComponent'
+      - $ref: '#/components/schemas/MediaTypesPartialUpdateMaterialRecipesINDEXStockItemErrorComponent'
+      - $ref: '#/components/schemas/MediaTypesPartialUpdateMaterialRecipesINDEXBasisErrorComponent'
+      - $ref: '#/components/schemas/MediaTypesPartialUpdateMaterialRecipesINDEXQuantityPerBasisErrorComponent'
       - $ref: '#/components/schemas/MediaTypesPartialUpdateDescriptionErrorComponent'
       - $ref: '#/components/schemas/MediaTypesPartialUpdateIsActiveErrorComponent'
       - $ref: '#/components/schemas/MediaTypesPartialUpdateSortOrderErrorComponent'
@@ -30326,6 +31152,11 @@ components:
           rate: '#/components/schemas/MediaTypesPartialUpdateRateErrorComponent'
           min_sqft: '#/components/schemas/MediaTypesPartialUpdateMinSqftErrorComponent'
           material: '#/components/schemas/MediaTypesPartialUpdateMaterialErrorComponent'
+          material_recipes.non_field_errors: '#/components/schemas/MediaTypesPartialUpdateMaterialRecipesNonFieldErrorsErrorComponent'
+          material_recipes.INDEX.non_field_errors: '#/components/schemas/MediaTypesPartialUpdateMaterialRecipesINDEXNonFieldErrorsErrorComponent'
+          material_recipes.INDEX.stock_item: '#/components/schemas/MediaTypesPartialUpdateMaterialRecipesINDEXStockItemErrorComponent'
+          material_recipes.INDEX.basis: '#/components/schemas/MediaTypesPartialUpdateMaterialRecipesINDEXBasisErrorComponent'
+          material_recipes.INDEX.quantity_per_basis: '#/components/schemas/MediaTypesPartialUpdateMaterialRecipesINDEXQuantityPerBasisErrorComponent'
           description: '#/components/schemas/MediaTypesPartialUpdateDescriptionErrorComponent'
           is_active: '#/components/schemas/MediaTypesPartialUpdateIsActiveErrorComponent'
           sort_order: '#/components/schemas/MediaTypesPartialUpdateSortOrderErrorComponent'
@@ -30376,6 +31207,134 @@ components:
           description: |-
             * `does_not_exist` - does_not_exist
             * `incorrect_type` - incorrect_type
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    MediaTypesPartialUpdateMaterialRecipesINDEXBasisErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - material_recipes.INDEX.basis
+          type: string
+          description: '* `material_recipes.INDEX.basis` - material_recipes.INDEX.basis'
+        code:
+          enum:
+          - invalid_choice
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `invalid_choice` - invalid_choice
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    MediaTypesPartialUpdateMaterialRecipesINDEXNonFieldErrorsErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - material_recipes.INDEX.non_field_errors
+          type: string
+          description: '* `material_recipes.INDEX.non_field_errors` - material_recipes.INDEX.non_field_errors'
+        code:
+          enum:
+          - invalid
+          - 'null'
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `null` - null
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    MediaTypesPartialUpdateMaterialRecipesINDEXQuantityPerBasisErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - material_recipes.INDEX.quantity_per_basis
+          type: string
+          description: '* `material_recipes.INDEX.quantity_per_basis` - material_recipes.INDEX.quantity_per_basis'
+        code:
+          enum:
+          - invalid
+          - max_decimal_places
+          - max_digits
+          - max_string_length
+          - max_whole_digits
+          - min_value
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `max_decimal_places` - max_decimal_places
+            * `max_digits` - max_digits
+            * `max_string_length` - max_string_length
+            * `max_whole_digits` - max_whole_digits
+            * `min_value` - min_value
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    MediaTypesPartialUpdateMaterialRecipesINDEXStockItemErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - material_recipes.INDEX.stock_item
+          type: string
+          description: '* `material_recipes.INDEX.stock_item` - material_recipes.INDEX.stock_item'
+        code:
+          enum:
+          - does_not_exist
+          - incorrect_type
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `does_not_exist` - does_not_exist
+            * `incorrect_type` - incorrect_type
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    MediaTypesPartialUpdateMaterialRecipesNonFieldErrorsErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - material_recipes.non_field_errors
+          type: string
+          description: '* `material_recipes.non_field_errors` - material_recipes.non_field_errors'
+        code:
+          enum:
+          - not_a_list
+          - 'null'
+          type: string
+          description: |-
+            * `not_a_list` - not_a_list
+            * `null` - null
         detail:
           type: string
       required:
@@ -30607,6 +31566,11 @@ components:
       - $ref: '#/components/schemas/MediaTypesUpdateRateErrorComponent'
       - $ref: '#/components/schemas/MediaTypesUpdateMinSqftErrorComponent'
       - $ref: '#/components/schemas/MediaTypesUpdateMaterialErrorComponent'
+      - $ref: '#/components/schemas/MediaTypesUpdateMaterialRecipesNonFieldErrorsErrorComponent'
+      - $ref: '#/components/schemas/MediaTypesUpdateMaterialRecipesINDEXNonFieldErrorsErrorComponent'
+      - $ref: '#/components/schemas/MediaTypesUpdateMaterialRecipesINDEXStockItemErrorComponent'
+      - $ref: '#/components/schemas/MediaTypesUpdateMaterialRecipesINDEXBasisErrorComponent'
+      - $ref: '#/components/schemas/MediaTypesUpdateMaterialRecipesINDEXQuantityPerBasisErrorComponent'
       - $ref: '#/components/schemas/MediaTypesUpdateDescriptionErrorComponent'
       - $ref: '#/components/schemas/MediaTypesUpdateIsActiveErrorComponent'
       - $ref: '#/components/schemas/MediaTypesUpdateSortOrderErrorComponent'
@@ -30619,6 +31583,11 @@ components:
           rate: '#/components/schemas/MediaTypesUpdateRateErrorComponent'
           min_sqft: '#/components/schemas/MediaTypesUpdateMinSqftErrorComponent'
           material: '#/components/schemas/MediaTypesUpdateMaterialErrorComponent'
+          material_recipes.non_field_errors: '#/components/schemas/MediaTypesUpdateMaterialRecipesNonFieldErrorsErrorComponent'
+          material_recipes.INDEX.non_field_errors: '#/components/schemas/MediaTypesUpdateMaterialRecipesINDEXNonFieldErrorsErrorComponent'
+          material_recipes.INDEX.stock_item: '#/components/schemas/MediaTypesUpdateMaterialRecipesINDEXStockItemErrorComponent'
+          material_recipes.INDEX.basis: '#/components/schemas/MediaTypesUpdateMaterialRecipesINDEXBasisErrorComponent'
+          material_recipes.INDEX.quantity_per_basis: '#/components/schemas/MediaTypesUpdateMaterialRecipesINDEXQuantityPerBasisErrorComponent'
           description: '#/components/schemas/MediaTypesUpdateDescriptionErrorComponent'
           is_active: '#/components/schemas/MediaTypesUpdateIsActiveErrorComponent'
           sort_order: '#/components/schemas/MediaTypesUpdateSortOrderErrorComponent'
@@ -30669,6 +31638,134 @@ components:
           description: |-
             * `does_not_exist` - does_not_exist
             * `incorrect_type` - incorrect_type
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    MediaTypesUpdateMaterialRecipesINDEXBasisErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - material_recipes.INDEX.basis
+          type: string
+          description: '* `material_recipes.INDEX.basis` - material_recipes.INDEX.basis'
+        code:
+          enum:
+          - invalid_choice
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `invalid_choice` - invalid_choice
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    MediaTypesUpdateMaterialRecipesINDEXNonFieldErrorsErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - material_recipes.INDEX.non_field_errors
+          type: string
+          description: '* `material_recipes.INDEX.non_field_errors` - material_recipes.INDEX.non_field_errors'
+        code:
+          enum:
+          - invalid
+          - 'null'
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `null` - null
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    MediaTypesUpdateMaterialRecipesINDEXQuantityPerBasisErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - material_recipes.INDEX.quantity_per_basis
+          type: string
+          description: '* `material_recipes.INDEX.quantity_per_basis` - material_recipes.INDEX.quantity_per_basis'
+        code:
+          enum:
+          - invalid
+          - max_decimal_places
+          - max_digits
+          - max_string_length
+          - max_whole_digits
+          - min_value
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `max_decimal_places` - max_decimal_places
+            * `max_digits` - max_digits
+            * `max_string_length` - max_string_length
+            * `max_whole_digits` - max_whole_digits
+            * `min_value` - min_value
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    MediaTypesUpdateMaterialRecipesINDEXStockItemErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - material_recipes.INDEX.stock_item
+          type: string
+          description: '* `material_recipes.INDEX.stock_item` - material_recipes.INDEX.stock_item'
+        code:
+          enum:
+          - does_not_exist
+          - incorrect_type
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `does_not_exist` - does_not_exist
+            * `incorrect_type` - incorrect_type
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    MediaTypesUpdateMaterialRecipesNonFieldErrorsErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - material_recipes.non_field_errors
+          type: string
+          description: '* `material_recipes.non_field_errors` - material_recipes.non_field_errors'
+        code:
+          enum:
+          - not_a_list
+          - 'null'
+          type: string
+          description: |-
+            * `not_a_list` - not_a_list
+            * `null` - null
         detail:
           type: string
       required:
@@ -31289,6 +32386,8 @@ components:
           type: boolean
         can_receive_payment:
           type: boolean
+        can_record_materials:
+          type: boolean
       required:
       - can_cancel
       - can_confirm
@@ -31297,6 +32396,7 @@ components:
       - can_edit_details
       - can_invoice
       - can_receive_payment
+      - can_record_materials
     OrderDetail:
       type: object
       properties:
@@ -31414,6 +32514,9 @@ components:
         cancel_reason:
           type: string
           maxLength: 255
+        material_deduction_mode:
+          type: string
+          readOnly: true
         items:
           type: array
           items:
@@ -31454,6 +32557,7 @@ components:
       - is_urgent
       - items
       - items_count
+      - material_deduction_mode
       - notes
       - order_date
       - order_date_bs
@@ -31624,6 +32728,16 @@ components:
           - $ref: '#/components/schemas/JobRef'
           nullable: true
           readOnly: true
+        materials:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderMaterialMovement'
+          readOnly: true
+        material_requirements:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderMaterialRequirement'
+          readOnly: true
       required:
       - addons
       - addons_amount
@@ -31640,6 +32754,8 @@ components:
       - job
       - line_no
       - line_total
+      - material_requirements
+      - materials
       - media_name
       - media_type
       - min_applied
@@ -31668,7 +32784,7 @@ components:
           type: string
           maxLength: 80
         basis:
-          $ref: '#/components/schemas/BasisEnum'
+          $ref: '#/components/schemas/Basis50fEnum'
         basis_label:
           type: string
           readOnly: true
@@ -31851,6 +32967,124 @@ components:
       - status
       - status_label
       - total
+    OrderMaterialLineInputRequest:
+      type: object
+      properties:
+        order_item:
+          type: integer
+        stock_item:
+          type: integer
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        roll:
+          type: integer
+          nullable: true
+      required:
+      - order_item
+      - quantity
+      - stock_item
+    OrderMaterialMovement:
+      type: object
+      properties:
+        stock_item_name:
+          type: string
+        unit:
+          type: string
+        movement_type:
+          type: string
+        movement_type_label:
+          type: string
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        roll_code:
+          type: string
+          nullable: true
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - movement_type
+      - movement_type_label
+      - quantity
+      - reason
+      - roll_code
+      - stock_item_name
+      - unit
+    OrderMaterialRequirement:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        stock_item:
+          type: integer
+        stock_item_name:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        basis:
+          type: string
+          maxLength: 8
+        quantity_required:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        quantity_available:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        quantity_recorded:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        status:
+          $ref: '#/components/schemas/OrderMaterialRequirementStatusEnum'
+        status_label:
+          type: string
+          readOnly: true
+        detail:
+          type: string
+          maxLength: 255
+      required:
+      - basis
+      - detail
+      - id
+      - quantity_available
+      - quantity_recorded
+      - quantity_required
+      - status
+      - status_label
+      - stock_item
+      - stock_item_name
+      - unit
+    OrderMaterialRequirementStatusEnum:
+      enum:
+      - pending
+      - recorded
+      - cancelled
+      type: string
+      description: |-
+        * `pending` - Pending review
+        * `recorded` - Recorded
+        * `cancelled` - Cancelled
+    OrderMaterialsWriteRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderMaterialLineInputRequest'
+      required:
+      - lines
     OrderPayment:
       type: object
       properties:
@@ -33651,6 +34885,224 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OrdersListError'
+      required:
+      - errors
+      - type
+    OrdersMaterialsCreateError:
+      oneOf:
+      - $ref: '#/components/schemas/OrdersMaterialsCreateNonFieldErrorsErrorComponent'
+      - $ref: '#/components/schemas/OrdersMaterialsCreateLinesNonFieldErrorsErrorComponent'
+      - $ref: '#/components/schemas/OrdersMaterialsCreateLinesINDEXNonFieldErrorsErrorComponent'
+      - $ref: '#/components/schemas/OrdersMaterialsCreateLinesINDEXOrderItemErrorComponent'
+      - $ref: '#/components/schemas/OrdersMaterialsCreateLinesINDEXStockItemErrorComponent'
+      - $ref: '#/components/schemas/OrdersMaterialsCreateLinesINDEXQuantityErrorComponent'
+      - $ref: '#/components/schemas/OrdersMaterialsCreateLinesINDEXRollErrorComponent'
+      discriminator:
+        propertyName: attr
+        mapping:
+          non_field_errors: '#/components/schemas/OrdersMaterialsCreateNonFieldErrorsErrorComponent'
+          lines.non_field_errors: '#/components/schemas/OrdersMaterialsCreateLinesNonFieldErrorsErrorComponent'
+          lines.INDEX.non_field_errors: '#/components/schemas/OrdersMaterialsCreateLinesINDEXNonFieldErrorsErrorComponent'
+          lines.INDEX.order_item: '#/components/schemas/OrdersMaterialsCreateLinesINDEXOrderItemErrorComponent'
+          lines.INDEX.stock_item: '#/components/schemas/OrdersMaterialsCreateLinesINDEXStockItemErrorComponent'
+          lines.INDEX.quantity: '#/components/schemas/OrdersMaterialsCreateLinesINDEXQuantityErrorComponent'
+          lines.INDEX.roll: '#/components/schemas/OrdersMaterialsCreateLinesINDEXRollErrorComponent'
+    OrdersMaterialsCreateErrorResponse400:
+      oneOf:
+      - $ref: '#/components/schemas/OrdersMaterialsCreateValidationError'
+      - $ref: '#/components/schemas/ParseErrorResponse'
+      discriminator:
+        propertyName: type
+        mapping:
+          validation_error: '#/components/schemas/OrdersMaterialsCreateValidationError'
+          client_error: '#/components/schemas/ParseErrorResponse'
+    OrdersMaterialsCreateLinesINDEXNonFieldErrorsErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - lines.INDEX.non_field_errors
+          type: string
+          description: '* `lines.INDEX.non_field_errors` - lines.INDEX.non_field_errors'
+        code:
+          enum:
+          - invalid
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    OrdersMaterialsCreateLinesINDEXOrderItemErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - lines.INDEX.order_item
+          type: string
+          description: '* `lines.INDEX.order_item` - lines.INDEX.order_item'
+        code:
+          enum:
+          - does_not_exist
+          - incorrect_type
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `does_not_exist` - does_not_exist
+            * `incorrect_type` - incorrect_type
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    OrdersMaterialsCreateLinesINDEXQuantityErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - lines.INDEX.quantity
+          type: string
+          description: '* `lines.INDEX.quantity` - lines.INDEX.quantity'
+        code:
+          enum:
+          - invalid
+          - max_decimal_places
+          - max_digits
+          - max_string_length
+          - max_whole_digits
+          - min_value
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `max_decimal_places` - max_decimal_places
+            * `max_digits` - max_digits
+            * `max_string_length` - max_string_length
+            * `max_whole_digits` - max_whole_digits
+            * `min_value` - min_value
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    OrdersMaterialsCreateLinesINDEXRollErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - lines.INDEX.roll
+          type: string
+          description: '* `lines.INDEX.roll` - lines.INDEX.roll'
+        code:
+          enum:
+          - does_not_exist
+          - incorrect_type
+          type: string
+          description: |-
+            * `does_not_exist` - does_not_exist
+            * `incorrect_type` - incorrect_type
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    OrdersMaterialsCreateLinesINDEXStockItemErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - lines.INDEX.stock_item
+          type: string
+          description: '* `lines.INDEX.stock_item` - lines.INDEX.stock_item'
+        code:
+          enum:
+          - does_not_exist
+          - incorrect_type
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `does_not_exist` - does_not_exist
+            * `incorrect_type` - incorrect_type
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    OrdersMaterialsCreateLinesNonFieldErrorsErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - lines.non_field_errors
+          type: string
+          description: '* `lines.non_field_errors` - lines.non_field_errors'
+        code:
+          enum:
+          - not_a_list
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `not_a_list` - not_a_list
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    OrdersMaterialsCreateNonFieldErrorsErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - non_field_errors
+          type: string
+          description: '* `non_field_errors` - non_field_errors'
+        code:
+          enum:
+          - invalid
+          - 'null'
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `null` - null
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    OrdersMaterialsCreateValidationError:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/ValidationErrorEnum'
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrdersMaterialsCreateError'
       required:
       - errors
       - type
@@ -35519,7 +36971,7 @@ components:
           minLength: 1
           maxLength: 80
         basis:
-          $ref: '#/components/schemas/BasisEnum'
+          $ref: '#/components/schemas/Basis50fEnum'
         rate:
           type: string
           format: decimal
@@ -35638,6 +37090,10 @@ components:
         material:
           type: integer
           nullable: true
+        material_recipes:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaTypeMaterialRecipeRequest'
         description:
           type: string
           maxLength: 255
@@ -35647,6 +37103,31 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
+    PatchedPurchaseRequest:
+      type: object
+      properties:
+        purchase_no:
+          type: string
+          minLength: 1
+          maxLength: 30
+        supplier:
+          type: integer
+        purchase_date:
+          type: string
+          format: date
+        bill_no:
+          type: string
+          title: Supplier bill no.
+          maxLength: 40
+        notes:
+          type: string
+          maxLength: 255
+        status:
+          $ref: '#/components/schemas/PurchaseStatusEnum'
+        total_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
     PatchedShopSettingsRequest:
       type: object
       properties:
@@ -35696,6 +37177,14 @@ components:
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
           description: Default discount limit for front desk staff (can be overridden
             per user).
+        material_deduction_mode:
+          allOf:
+          - $ref: '#/components/schemas/MaterialDeductionModeEnum'
+          description: |-
+            Automatic deductions use each media type's recipe when an order is confirmed. Manual deductions are entered from Order Details.
+
+            * `automatic` - Automatic
+            * `manual` - Manual
         logo:
           type: string
           format: binary
@@ -37443,9 +38932,18 @@ components:
           type: string
           title: Supplier bill no.
           maxLength: 40
+        bill_image:
+          type: string
+          nullable: true
+          readOnly: true
         notes:
           type: string
           maxLength: 255
+        status:
+          $ref: '#/components/schemas/PurchaseStatusEnum'
+        status_label:
+          type: string
+          readOnly: true
         total_amount:
           type: string
           format: decimal
@@ -37464,6 +38962,7 @@ components:
             $ref: '#/components/schemas/PurchaseLine'
           readOnly: true
       required:
+      - bill_image
       - bill_no
       - created_at
       - created_by
@@ -37473,6 +38972,8 @@ components:
       - purchase_date
       - purchase_date_bs
       - purchase_no
+      - status
+      - status_label
       - supplier
       - supplier_name
       - total_amount
@@ -37496,8 +38997,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PurchaseLineInputRequest'
+        bill_image:
+          type: string
+          format: binary
+          writeOnly: true
+          nullable: true
       required:
-      - lines
       - purchase_date
       - supplier
     PurchaseLine:
@@ -37584,6 +39089,84 @@ components:
       required:
       - amount
       - stock_item
+    PurchaseLineRequest:
+      type: object
+      properties:
+        stock_item:
+          type: integer
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,4})?$
+        roll_count:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        roll_width_ft:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          nullable: true
+        roll_length_ft:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - amount
+      - quantity
+      - rate
+      - stock_item
+    PurchaseStatusEnum:
+      enum:
+      - pending
+      - itemized
+      type: string
+      description: |-
+        * `pending` - Needs item details
+        * `itemized` - Itemized
+    PurchasesBillImageRetrieveErrorResponse400:
+      oneOf:
+      - $ref: '#/components/schemas/ParseErrorResponse'
+      discriminator:
+        propertyName: type
+        mapping:
+          client_error: '#/components/schemas/ParseErrorResponse'
+    PurchasesCreateBillImageErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - bill_image
+          type: string
+          description: '* `bill_image` - bill_image'
+        code:
+          enum:
+          - empty
+          - invalid
+          - invalid_image
+          - no_name
+          type: string
+          description: |-
+            * `empty` - empty
+            * `invalid` - invalid
+            * `invalid_image` - invalid_image
+            * `no_name` - no_name
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
     PurchasesCreateBillNoErrorComponent:
       type: object
       properties:
@@ -37619,7 +39202,7 @@ components:
       - $ref: '#/components/schemas/PurchasesCreatePurchaseDateErrorComponent'
       - $ref: '#/components/schemas/PurchasesCreateBillNoErrorComponent'
       - $ref: '#/components/schemas/PurchasesCreateNotesErrorComponent'
-      - $ref: '#/components/schemas/PurchasesCreateLinesNonFieldErrorsErrorComponent'
+      - $ref: '#/components/schemas/PurchasesCreateLinesErrorComponent'
       - $ref: '#/components/schemas/PurchasesCreateLinesINDEXNonFieldErrorsErrorComponent'
       - $ref: '#/components/schemas/PurchasesCreateLinesINDEXStockItemErrorComponent'
       - $ref: '#/components/schemas/PurchasesCreateLinesINDEXAmountErrorComponent'
@@ -37627,6 +39210,7 @@ components:
       - $ref: '#/components/schemas/PurchasesCreateLinesINDEXRollCountErrorComponent'
       - $ref: '#/components/schemas/PurchasesCreateLinesINDEXRollWidthFtErrorComponent'
       - $ref: '#/components/schemas/PurchasesCreateLinesINDEXRollLengthFtErrorComponent'
+      - $ref: '#/components/schemas/PurchasesCreateBillImageErrorComponent'
       discriminator:
         propertyName: attr
         mapping:
@@ -37635,7 +39219,7 @@ components:
           purchase_date: '#/components/schemas/PurchasesCreatePurchaseDateErrorComponent'
           bill_no: '#/components/schemas/PurchasesCreateBillNoErrorComponent'
           notes: '#/components/schemas/PurchasesCreateNotesErrorComponent'
-          lines.non_field_errors: '#/components/schemas/PurchasesCreateLinesNonFieldErrorsErrorComponent'
+          lines: '#/components/schemas/PurchasesCreateLinesErrorComponent'
           lines.INDEX.non_field_errors: '#/components/schemas/PurchasesCreateLinesINDEXNonFieldErrorsErrorComponent'
           lines.INDEX.stock_item: '#/components/schemas/PurchasesCreateLinesINDEXStockItemErrorComponent'
           lines.INDEX.amount: '#/components/schemas/PurchasesCreateLinesINDEXAmountErrorComponent'
@@ -37643,6 +39227,7 @@ components:
           lines.INDEX.roll_count: '#/components/schemas/PurchasesCreateLinesINDEXRollCountErrorComponent'
           lines.INDEX.roll_width_ft: '#/components/schemas/PurchasesCreateLinesINDEXRollWidthFtErrorComponent'
           lines.INDEX.roll_length_ft: '#/components/schemas/PurchasesCreateLinesINDEXRollLengthFtErrorComponent'
+          bill_image: '#/components/schemas/PurchasesCreateBillImageErrorComponent'
     PurchasesCreateErrorResponse400:
       oneOf:
       - $ref: '#/components/schemas/PurchasesCreateValidationError'
@@ -37652,6 +39237,28 @@ components:
         mapping:
           validation_error: '#/components/schemas/PurchasesCreateValidationError'
           client_error: '#/components/schemas/ParseErrorResponse'
+    PurchasesCreateLinesErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - lines
+          type: string
+          description: '* `lines` - lines'
+        code:
+          enum:
+          - not_a_list
+          - 'null'
+          type: string
+          description: |-
+            * `not_a_list` - not_a_list
+            * `null` - null
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
     PurchasesCreateLinesINDEXAmountErrorComponent:
       type: object
       properties:
@@ -37846,30 +39453,6 @@ components:
       - attr
       - code
       - detail
-    PurchasesCreateLinesNonFieldErrorsErrorComponent:
-      type: object
-      properties:
-        attr:
-          enum:
-          - lines.non_field_errors
-          type: string
-          description: '* `lines.non_field_errors` - lines.non_field_errors'
-        code:
-          enum:
-          - not_a_list
-          - 'null'
-          - required
-          type: string
-          description: |-
-            * `not_a_list` - not_a_list
-            * `null` - null
-            * `required` - required
-        detail:
-          type: string
-      required:
-      - attr
-      - code
-      - detail
     PurchasesCreateNonFieldErrorsErrorComponent:
       type: object
       properties:
@@ -38031,6 +39614,262 @@ components:
       required:
       - errors
       - type
+    PurchasesPartialUpdateBillNoErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - bill_no
+          type: string
+          description: '* `bill_no` - bill_no'
+        code:
+          enum:
+          - invalid
+          - max_length
+          - 'null'
+          - null_characters_not_allowed
+          - surrogate_characters_not_allowed
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `max_length` - max_length
+            * `null` - null
+            * `null_characters_not_allowed` - null_characters_not_allowed
+            * `surrogate_characters_not_allowed` - surrogate_characters_not_allowed
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesPartialUpdateError:
+      oneOf:
+      - $ref: '#/components/schemas/PurchasesPartialUpdateNonFieldErrorsErrorComponent'
+      - $ref: '#/components/schemas/PurchasesPartialUpdatePurchaseNoErrorComponent'
+      - $ref: '#/components/schemas/PurchasesPartialUpdateSupplierErrorComponent'
+      - $ref: '#/components/schemas/PurchasesPartialUpdatePurchaseDateErrorComponent'
+      - $ref: '#/components/schemas/PurchasesPartialUpdateBillNoErrorComponent'
+      - $ref: '#/components/schemas/PurchasesPartialUpdateNotesErrorComponent'
+      - $ref: '#/components/schemas/PurchasesPartialUpdateStatusErrorComponent'
+      - $ref: '#/components/schemas/PurchasesPartialUpdateTotalAmountErrorComponent'
+      discriminator:
+        propertyName: attr
+        mapping:
+          non_field_errors: '#/components/schemas/PurchasesPartialUpdateNonFieldErrorsErrorComponent'
+          purchase_no: '#/components/schemas/PurchasesPartialUpdatePurchaseNoErrorComponent'
+          supplier: '#/components/schemas/PurchasesPartialUpdateSupplierErrorComponent'
+          purchase_date: '#/components/schemas/PurchasesPartialUpdatePurchaseDateErrorComponent'
+          bill_no: '#/components/schemas/PurchasesPartialUpdateBillNoErrorComponent'
+          notes: '#/components/schemas/PurchasesPartialUpdateNotesErrorComponent'
+          status: '#/components/schemas/PurchasesPartialUpdateStatusErrorComponent'
+          total_amount: '#/components/schemas/PurchasesPartialUpdateTotalAmountErrorComponent'
+    PurchasesPartialUpdateErrorResponse400:
+      oneOf:
+      - $ref: '#/components/schemas/PurchasesPartialUpdateValidationError'
+      - $ref: '#/components/schemas/ParseErrorResponse'
+      discriminator:
+        propertyName: type
+        mapping:
+          validation_error: '#/components/schemas/PurchasesPartialUpdateValidationError'
+          client_error: '#/components/schemas/ParseErrorResponse'
+    PurchasesPartialUpdateNonFieldErrorsErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - non_field_errors
+          type: string
+          description: '* `non_field_errors` - non_field_errors'
+        code:
+          enum:
+          - invalid
+          - 'null'
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `null` - null
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesPartialUpdateNotesErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - notes
+          type: string
+          description: '* `notes` - notes'
+        code:
+          enum:
+          - invalid
+          - max_length
+          - 'null'
+          - null_characters_not_allowed
+          - surrogate_characters_not_allowed
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `max_length` - max_length
+            * `null` - null
+            * `null_characters_not_allowed` - null_characters_not_allowed
+            * `surrogate_characters_not_allowed` - surrogate_characters_not_allowed
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesPartialUpdatePurchaseDateErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - purchase_date
+          type: string
+          description: '* `purchase_date` - purchase_date'
+        code:
+          enum:
+          - datetime
+          - invalid
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `datetime` - datetime
+            * `invalid` - invalid
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesPartialUpdatePurchaseNoErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - purchase_no
+          type: string
+          description: '* `purchase_no` - purchase_no'
+        code:
+          enum:
+          - blank
+          - invalid
+          - max_length
+          - 'null'
+          - null_characters_not_allowed
+          - required
+          - surrogate_characters_not_allowed
+          type: string
+          description: |-
+            * `blank` - blank
+            * `invalid` - invalid
+            * `max_length` - max_length
+            * `null` - null
+            * `null_characters_not_allowed` - null_characters_not_allowed
+            * `required` - required
+            * `surrogate_characters_not_allowed` - surrogate_characters_not_allowed
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesPartialUpdateStatusErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - status
+          type: string
+          description: '* `status` - status'
+        code:
+          enum:
+          - invalid_choice
+          - 'null'
+          type: string
+          description: |-
+            * `invalid_choice` - invalid_choice
+            * `null` - null
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesPartialUpdateSupplierErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - supplier
+          type: string
+          description: '* `supplier` - supplier'
+        code:
+          enum:
+          - does_not_exist
+          - incorrect_type
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `does_not_exist` - does_not_exist
+            * `incorrect_type` - incorrect_type
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesPartialUpdateTotalAmountErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - total_amount
+          type: string
+          description: '* `total_amount` - total_amount'
+        code:
+          enum:
+          - invalid
+          - max_decimal_places
+          - max_digits
+          - max_string_length
+          - max_whole_digits
+          - 'null'
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `max_decimal_places` - max_decimal_places
+            * `max_digits` - max_digits
+            * `max_string_length` - max_string_length
+            * `max_whole_digits` - max_whole_digits
+            * `null` - null
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesPartialUpdateValidationError:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/ValidationErrorEnum'
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchasesPartialUpdateError'
+      required:
+      - errors
+      - type
     PurchasesRetrieveErrorResponse400:
       oneOf:
       - $ref: '#/components/schemas/ParseErrorResponse'
@@ -38038,6 +39877,432 @@ components:
         propertyName: type
         mapping:
           client_error: '#/components/schemas/ParseErrorResponse'
+    PurchasesUpdateBillImageErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - bill_image
+          type: string
+          description: '* `bill_image` - bill_image'
+        code:
+          enum:
+          - empty
+          - invalid
+          - invalid_image
+          - no_name
+          type: string
+          description: |-
+            * `empty` - empty
+            * `invalid` - invalid
+            * `invalid_image` - invalid_image
+            * `no_name` - no_name
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesUpdateBillNoErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - bill_no
+          type: string
+          description: '* `bill_no` - bill_no'
+        code:
+          enum:
+          - invalid
+          - max_length
+          - 'null'
+          - null_characters_not_allowed
+          - surrogate_characters_not_allowed
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `max_length` - max_length
+            * `null` - null
+            * `null_characters_not_allowed` - null_characters_not_allowed
+            * `surrogate_characters_not_allowed` - surrogate_characters_not_allowed
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesUpdateError:
+      oneOf:
+      - $ref: '#/components/schemas/PurchasesUpdateNonFieldErrorsErrorComponent'
+      - $ref: '#/components/schemas/PurchasesUpdateSupplierErrorComponent'
+      - $ref: '#/components/schemas/PurchasesUpdatePurchaseDateErrorComponent'
+      - $ref: '#/components/schemas/PurchasesUpdateBillNoErrorComponent'
+      - $ref: '#/components/schemas/PurchasesUpdateNotesErrorComponent'
+      - $ref: '#/components/schemas/PurchasesUpdateLinesErrorComponent'
+      - $ref: '#/components/schemas/PurchasesUpdateLinesINDEXNonFieldErrorsErrorComponent'
+      - $ref: '#/components/schemas/PurchasesUpdateLinesINDEXStockItemErrorComponent'
+      - $ref: '#/components/schemas/PurchasesUpdateLinesINDEXAmountErrorComponent'
+      - $ref: '#/components/schemas/PurchasesUpdateLinesINDEXQuantityErrorComponent'
+      - $ref: '#/components/schemas/PurchasesUpdateLinesINDEXRollCountErrorComponent'
+      - $ref: '#/components/schemas/PurchasesUpdateLinesINDEXRollWidthFtErrorComponent'
+      - $ref: '#/components/schemas/PurchasesUpdateLinesINDEXRollLengthFtErrorComponent'
+      - $ref: '#/components/schemas/PurchasesUpdateBillImageErrorComponent'
+      discriminator:
+        propertyName: attr
+        mapping:
+          non_field_errors: '#/components/schemas/PurchasesUpdateNonFieldErrorsErrorComponent'
+          supplier: '#/components/schemas/PurchasesUpdateSupplierErrorComponent'
+          purchase_date: '#/components/schemas/PurchasesUpdatePurchaseDateErrorComponent'
+          bill_no: '#/components/schemas/PurchasesUpdateBillNoErrorComponent'
+          notes: '#/components/schemas/PurchasesUpdateNotesErrorComponent'
+          lines: '#/components/schemas/PurchasesUpdateLinesErrorComponent'
+          lines.INDEX.non_field_errors: '#/components/schemas/PurchasesUpdateLinesINDEXNonFieldErrorsErrorComponent'
+          lines.INDEX.stock_item: '#/components/schemas/PurchasesUpdateLinesINDEXStockItemErrorComponent'
+          lines.INDEX.amount: '#/components/schemas/PurchasesUpdateLinesINDEXAmountErrorComponent'
+          lines.INDEX.quantity: '#/components/schemas/PurchasesUpdateLinesINDEXQuantityErrorComponent'
+          lines.INDEX.roll_count: '#/components/schemas/PurchasesUpdateLinesINDEXRollCountErrorComponent'
+          lines.INDEX.roll_width_ft: '#/components/schemas/PurchasesUpdateLinesINDEXRollWidthFtErrorComponent'
+          lines.INDEX.roll_length_ft: '#/components/schemas/PurchasesUpdateLinesINDEXRollLengthFtErrorComponent'
+          bill_image: '#/components/schemas/PurchasesUpdateBillImageErrorComponent'
+    PurchasesUpdateErrorResponse400:
+      oneOf:
+      - $ref: '#/components/schemas/PurchasesUpdateValidationError'
+      - $ref: '#/components/schemas/ParseErrorResponse'
+      discriminator:
+        propertyName: type
+        mapping:
+          validation_error: '#/components/schemas/PurchasesUpdateValidationError'
+          client_error: '#/components/schemas/ParseErrorResponse'
+    PurchasesUpdateLinesErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - lines
+          type: string
+          description: '* `lines` - lines'
+        code:
+          enum:
+          - not_a_list
+          - 'null'
+          type: string
+          description: |-
+            * `not_a_list` - not_a_list
+            * `null` - null
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesUpdateLinesINDEXAmountErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - lines.INDEX.amount
+          type: string
+          description: '* `lines.INDEX.amount` - lines.INDEX.amount'
+        code:
+          enum:
+          - invalid
+          - max_decimal_places
+          - max_digits
+          - max_string_length
+          - max_whole_digits
+          - min_value
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `max_decimal_places` - max_decimal_places
+            * `max_digits` - max_digits
+            * `max_string_length` - max_string_length
+            * `max_whole_digits` - max_whole_digits
+            * `min_value` - min_value
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesUpdateLinesINDEXNonFieldErrorsErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - lines.INDEX.non_field_errors
+          type: string
+          description: '* `lines.INDEX.non_field_errors` - lines.INDEX.non_field_errors'
+        code:
+          enum:
+          - invalid
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesUpdateLinesINDEXQuantityErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - lines.INDEX.quantity
+          type: string
+          description: '* `lines.INDEX.quantity` - lines.INDEX.quantity'
+        code:
+          enum:
+          - invalid
+          - max_decimal_places
+          - max_digits
+          - max_string_length
+          - max_whole_digits
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `max_decimal_places` - max_decimal_places
+            * `max_digits` - max_digits
+            * `max_string_length` - max_string_length
+            * `max_whole_digits` - max_whole_digits
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesUpdateLinesINDEXRollCountErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - lines.INDEX.roll_count
+          type: string
+          description: '* `lines.INDEX.roll_count` - lines.INDEX.roll_count'
+        code:
+          enum:
+          - invalid
+          - max_string_length
+          - max_value
+          - min_value
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `max_string_length` - max_string_length
+            * `max_value` - max_value
+            * `min_value` - min_value
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesUpdateLinesINDEXRollLengthFtErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - lines.INDEX.roll_length_ft
+          type: string
+          description: '* `lines.INDEX.roll_length_ft` - lines.INDEX.roll_length_ft'
+        code:
+          enum:
+          - invalid
+          - max_decimal_places
+          - max_digits
+          - max_string_length
+          - max_whole_digits
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `max_decimal_places` - max_decimal_places
+            * `max_digits` - max_digits
+            * `max_string_length` - max_string_length
+            * `max_whole_digits` - max_whole_digits
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesUpdateLinesINDEXRollWidthFtErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - lines.INDEX.roll_width_ft
+          type: string
+          description: '* `lines.INDEX.roll_width_ft` - lines.INDEX.roll_width_ft'
+        code:
+          enum:
+          - invalid
+          - max_decimal_places
+          - max_digits
+          - max_string_length
+          - max_whole_digits
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `max_decimal_places` - max_decimal_places
+            * `max_digits` - max_digits
+            * `max_string_length` - max_string_length
+            * `max_whole_digits` - max_whole_digits
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesUpdateLinesINDEXStockItemErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - lines.INDEX.stock_item
+          type: string
+          description: '* `lines.INDEX.stock_item` - lines.INDEX.stock_item'
+        code:
+          enum:
+          - does_not_exist
+          - incorrect_type
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `does_not_exist` - does_not_exist
+            * `incorrect_type` - incorrect_type
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesUpdateNonFieldErrorsErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - non_field_errors
+          type: string
+          description: '* `non_field_errors` - non_field_errors'
+        code:
+          enum:
+          - invalid
+          - 'null'
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `null` - null
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesUpdateNotesErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - notes
+          type: string
+          description: '* `notes` - notes'
+        code:
+          enum:
+          - invalid
+          - max_length
+          - 'null'
+          - null_characters_not_allowed
+          - surrogate_characters_not_allowed
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `max_length` - max_length
+            * `null` - null
+            * `null_characters_not_allowed` - null_characters_not_allowed
+            * `surrogate_characters_not_allowed` - surrogate_characters_not_allowed
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesUpdatePurchaseDateErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - purchase_date
+          type: string
+          description: '* `purchase_date` - purchase_date'
+        code:
+          enum:
+          - datetime
+          - invalid
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `datetime` - datetime
+            * `invalid` - invalid
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesUpdateSupplierErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - supplier
+          type: string
+          description: '* `supplier` - supplier'
+        code:
+          enum:
+          - does_not_exist
+          - incorrect_type
+          - 'null'
+          - required
+          type: string
+          description: |-
+            * `does_not_exist` - does_not_exist
+            * `incorrect_type` - incorrect_type
+            * `null` - null
+            * `required` - required
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    PurchasesUpdateValidationError:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/ValidationErrorEnum'
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchasesUpdateError'
+      required:
+      - errors
+      - type
     QuantityReasonRequest:
       type: object
       properties:
@@ -38952,6 +41217,7 @@ components:
       - $ref: '#/components/schemas/SettingsShopPartialUpdateDefaultMinSqftErrorComponent'
       - $ref: '#/components/schemas/SettingsShopPartialUpdateRoundTotalToRupeeErrorComponent'
       - $ref: '#/components/schemas/SettingsShopPartialUpdateFrontDeskMaxDiscountPercentErrorComponent'
+      - $ref: '#/components/schemas/SettingsShopPartialUpdateMaterialDeductionModeErrorComponent'
       - $ref: '#/components/schemas/SettingsShopPartialUpdateLogoErrorComponent'
       - $ref: '#/components/schemas/SettingsShopPartialUpdateStampImageErrorComponent'
       - $ref: '#/components/schemas/SettingsShopPartialUpdateSignatureImageErrorComponent'
@@ -38986,6 +41252,7 @@ components:
           default_min_sqft: '#/components/schemas/SettingsShopPartialUpdateDefaultMinSqftErrorComponent'
           round_total_to_rupee: '#/components/schemas/SettingsShopPartialUpdateRoundTotalToRupeeErrorComponent'
           front_desk_max_discount_percent: '#/components/schemas/SettingsShopPartialUpdateFrontDeskMaxDiscountPercentErrorComponent'
+          material_deduction_mode: '#/components/schemas/SettingsShopPartialUpdateMaterialDeductionModeErrorComponent'
           logo: '#/components/schemas/SettingsShopPartialUpdateLogoErrorComponent'
           stamp_image: '#/components/schemas/SettingsShopPartialUpdateStampImageErrorComponent'
           signature_image: '#/components/schemas/SettingsShopPartialUpdateSignatureImageErrorComponent'
@@ -39181,6 +41448,28 @@ components:
             * `invalid_image` - invalid_image
             * `max_length` - max_length
             * `no_name` - no_name
+            * `null` - null
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    SettingsShopPartialUpdateMaterialDeductionModeErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - material_deduction_mode
+          type: string
+          description: '* `material_deduction_mode` - material_deduction_mode'
+        code:
+          enum:
+          - invalid_choice
+          - 'null'
+          type: string
+          description: |-
+            * `invalid_choice` - invalid_choice
             * `null` - null
         detail:
           type: string
@@ -39846,6 +42135,14 @@ components:
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
           description: Default discount limit for front desk staff (can be overridden
             per user).
+        material_deduction_mode:
+          allOf:
+          - $ref: '#/components/schemas/MaterialDeductionModeEnum'
+          description: |-
+            Automatic deductions use each media type's recipe when an order is confirmed. Manual deductions are entered from Order Details.
+
+            * `automatic` - Automatic
+            * `manual` - Manual
         logo:
           type: string
           format: uri
@@ -39916,6 +42213,7 @@ components:
       - is_vat_registered
       - job_number_pattern
       - logo
+      - material_deduction_mode
       - name
       - order_number_pattern
       - pan_vat_number
@@ -43327,6 +45625,12 @@ components:
         job_no:
           type: string
           readOnly: true
+        order_no:
+          type: string
+          readOnly: true
+        order_item_line_no:
+          type: integer
+          readOnly: true
         reason:
           type: string
           maxLength: 255
@@ -43351,6 +45655,8 @@ components:
       - job_no
       - movement_type
       - movement_type_label
+      - order_item_line_no
+      - order_no
       - quantity
       - reason
       - roll
@@ -43422,6 +45728,7 @@ components:
       - $ref: '#/components/schemas/StockMovementsListRollErrorComponent'
       - $ref: '#/components/schemas/StockMovementsListMovementTypeErrorComponent'
       - $ref: '#/components/schemas/StockMovementsListJobErrorComponent'
+      - $ref: '#/components/schemas/StockMovementsListOrderErrorComponent'
       - $ref: '#/components/schemas/StockMovementsListCreatedByErrorComponent'
       - $ref: '#/components/schemas/StockMovementsListDateFromErrorComponent'
       - $ref: '#/components/schemas/StockMovementsListDateToErrorComponent'
@@ -43432,6 +45739,7 @@ components:
           roll: '#/components/schemas/StockMovementsListRollErrorComponent'
           movement_type: '#/components/schemas/StockMovementsListMovementTypeErrorComponent'
           job: '#/components/schemas/StockMovementsListJobErrorComponent'
+          order: '#/components/schemas/StockMovementsListOrderErrorComponent'
           created_by: '#/components/schemas/StockMovementsListCreatedByErrorComponent'
           date_from: '#/components/schemas/StockMovementsListDateFromErrorComponent'
           date_to: '#/components/schemas/StockMovementsListDateToErrorComponent'
@@ -43476,6 +45784,28 @@ components:
           - invalid_choice
           type: string
           description: '* `invalid_choice` - invalid_choice'
+        detail:
+          type: string
+      required:
+      - attr
+      - code
+      - detail
+    StockMovementsListOrderErrorComponent:
+      type: object
+      properties:
+        attr:
+          enum:
+          - order
+          type: string
+          description: '* `order` - order'
+        code:
+          enum:
+          - invalid
+          - max_value
+          type: string
+          description: |-
+            * `invalid` - invalid
+            * `max_value` - max_value
         detail:
           type: string
       required:
@@ -43536,6 +45866,7 @@ components:
       enum:
       - sqft
       - litre
+      - kg
       - box
       - rft
       - pcs
@@ -43543,6 +45874,7 @@ components:
       description: |-
         * `sqft` - sq ft
         * `litre` - litre
+        * `kg` - kg
         * `box` - box
         * `rft` - running ft
         * `pcs` - piece

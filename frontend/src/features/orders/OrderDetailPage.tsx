@@ -58,6 +58,7 @@ import { INVOICE_STATUS, ORDER_STATUS, PAYMENT_STATUS } from '@/lib/status';
 import { openReceivePayment } from '../billing/ReceivePaymentForm';
 import { openMakeBill } from '../billing/MakeBillForm';
 import { openDeliver } from './DeliverForm';
+import { openOrderMaterials } from './OrderMaterialsForm';
 import { useTracksProduction } from './useCatalog';
 import { openEditDetails } from './EditDetailsForm';
 import { OrderHistory } from './OrderHistory';
@@ -107,7 +108,13 @@ export default function OrderDetailPage() {
   const confirm = () =>
     modals.openConfirmModal({
       title: t('Confirm {{no}}?', { no: order.order_no }),
-      children: <Text size="sm">{t('This opens one production job per item on the board.')}</Text>,
+      children: (
+        <Text size="sm">
+          {t(
+            'This confirms the order. Configured materials are deducted if automatic tracking is on.',
+          )}
+        </Text>
+      ),
       labels: { confirm: t('Confirm order'), cancel: t('Not yet') },
       onConfirm: () =>
         void run(
@@ -134,10 +141,12 @@ export default function OrderDetailPage() {
       message:
         toNumber(order.paid_amount) > 0
           ? t(
-              "Its jobs leave the board. The {{amount}} already paid stays as the customer's advance.",
+              "The order will be cancelled. Automatic material deductions will be restored; manually recorded materials remain in the stock ledger. The {{amount}} already paid stays as the customer's advance.",
               { amount: formatAmount(order.paid_amount) },
             )
-          : t('Its jobs leave the board. This cannot be undone.'),
+          : t(
+              'The order will be cancelled. Automatic material deductions will be restored; manually recorded materials remain in the stock ledger.',
+            ),
       confirmLabel: t('Cancel order'),
       onConfirm: async (reason) => {
         await unwrap(
@@ -161,6 +170,12 @@ export default function OrderDetailPage() {
   const printTickets = () =>
     openFile(`/api/v1/orders/${order.id}/job-tickets-pdf/`).catch((e) => notifyError(e));
   const activeInvoice = order.invoices.find((i) => i.status === 'issued');
+  const hasPendingMaterials = order.items.some((item) =>
+    item.material_requirements.some((requirement) => requirement.status === 'pending'),
+  );
+  const hasMaterialRecords = order.items.some(
+    (item) => item.material_requirements.length > 0 || item.materials.length > 0,
+  );
 
   return (
     <>
@@ -188,6 +203,17 @@ export default function OrderDetailPage() {
                 onClick={confirm}
               >
                 {t('Confirm order')}
+              </Button>
+            )}
+            {a.can_record_materials && (
+              <Button
+                variant="default"
+                leftSection={<IconNotes size={16} />}
+                onClick={() => openOrderMaterials(order, () => void refresh())}
+              >
+                {order.material_deduction_mode === 'automatic'
+                  ? t('Review materials')
+                  : t('Record materials')}
               </Button>
             )}
             {tracks && a.can_deliver && (
@@ -280,6 +306,13 @@ export default function OrderDetailPage() {
       {order.status === 'cancelled' && (
         <Alert color="red" mb="lg" title={t('Cancelled')}>
           {order.cancel_reason} · {formatDateTime(order.cancelled_at)}
+        </Alert>
+      )}
+      {hasPendingMaterials && (
+        <Alert color="orange" mb="lg" title={t('Material shortage needs review')}>
+          {t(
+            'Automatic deductions were skipped because some required quantities could not be calculated or stock was insufficient. Review the requirements and record actual use here.',
+          )}
         </Alert>
       )}
 
@@ -466,6 +499,91 @@ export default function OrderDetailPage() {
                 </Group>
               </Stack>
             </SectionCard>
+
+            {(hasMaterialRecords || a.can_record_materials) && (
+              <SectionCard title={t('Materials')}>
+                {!hasMaterialRecords ? (
+                  <Text size="sm" c="dimmed">
+                    {order.material_deduction_mode === 'automatic'
+                      ? t('No recipe materials are configured for this order.')
+                      : t('Record the materials used for this order here.')}
+                  </Text>
+                ) : (
+                  <Stack gap="sm">
+                    {order.items.map((item) => {
+                      const movements = item.materials;
+                      if (item.material_requirements.length === 0 && movements.length === 0) {
+                        return null;
+                      }
+                      return (
+                        <Card key={item.id} withBorder padding="sm">
+                          <Text size="sm" fw={600} mb="xs">
+                            {item.line_no}. {item.media_name}
+                          </Text>
+                          {item.material_requirements.map((requirement) => (
+                            <Group
+                              key={requirement.id}
+                              justify="space-between"
+                              align="flex-start"
+                              gap="sm"
+                              py={4}
+                            >
+                              <div>
+                                <Text size="sm">{requirement.stock_item_name}</Text>
+                                <Text size="xs" c="dimmed">
+                                  {requirement.detail ||
+                                    t(
+                                      'Required {{qty}} {{unit}} · available at confirmation {{available}}',
+                                      {
+                                        qty: formatQty(requirement.quantity_required),
+                                        unit: requirement.unit,
+                                        available: formatQty(requirement.quantity_available),
+                                      },
+                                    )}
+                                  {` · ${t('Recorded {{qty}}', {
+                                    qty: formatQty(requirement.quantity_recorded),
+                                  })}`}
+                                </Text>
+                              </div>
+                              <Badge
+                                color={
+                                  requirement.status === 'pending'
+                                    ? 'orange'
+                                    : requirement.status === 'recorded'
+                                      ? 'green'
+                                      : 'slate'
+                                }
+                              >
+                                {requirement.status_label}
+                              </Badge>
+                            </Group>
+                          ))}
+                          {movements.length > 0 && (
+                            <Stack gap={4} mt={item.material_requirements.length ? 'xs' : 0}>
+                              {movements.map((movement, index) => (
+                                <Group
+                                  key={`${movement.created_at}-${index}`}
+                                  justify="space-between"
+                                >
+                                  <Text size="xs" c="dimmed">
+                                    {movement.stock_item_name}
+                                    {movement.roll_code ? ` · ${movement.roll_code}` : ''}
+                                    {` · ${movement.movement_type_label}`}
+                                  </Text>
+                                  <Text size="xs" className="num">
+                                    {formatQty(Math.abs(Number(movement.quantity)))} {movement.unit}
+                                  </Text>
+                                </Group>
+                              ))}
+                            </Stack>
+                          )}
+                        </Card>
+                      );
+                    })}
+                  </Stack>
+                )}
+              </SectionCard>
+            )}
 
             {order.notes && (
               <SectionCard title={t('Notes')}>

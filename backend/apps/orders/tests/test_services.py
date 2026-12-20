@@ -3,9 +3,13 @@ from decimal import Decimal as D
 import pytest
 
 from apps.billing import services as billing
+from apps.catalog.models import MaterialBasis, MediaTypeMaterialRecipe
 from apps.core.exceptions import BusinessError
+from apps.core.models import MaterialDeductionMode
+from apps.inventory import services as inventory
+from apps.inventory.models import MovementType, StockItem, StockKind, StockMovement, StockUnit
 from apps.orders import services
-from apps.orders.models import OrderStatus
+from apps.orders.models import MaterialRequirementStatus, OrderMaterialRequirement, OrderStatus
 from apps.production.models import Stage
 
 pytestmark = pytest.mark.django_db
@@ -32,6 +36,196 @@ def test_confirm_creates_one_job_per_item(make_order, desk):
     assert all(j.stage == Stage.DESIGN for j in jobs)
     with pytest.raises(BusinessError):
         services.confirm_order(order=order, user=desk)
+
+
+def test_automatic_material_recipes_use_smallest_fitting_roll(
+    make_order, shop, star_flex, star_flex_stock, star_flex_rolls, owner
+):
+    shop.material_deduction_mode = MaterialDeductionMode.AUTOMATIC
+    shop.save()
+    ink = StockItem.objects.create(name="Ink", kind=StockKind.INK, unit=StockUnit.LITRE)
+    inventory.add_opening_stock(user=owner, stock_item=ink, quantity=D("30"))
+    MediaTypeMaterialRecipe.objects.create(
+        media_type=star_flex,
+        stock_item=ink,
+        basis=MaterialBasis.SQFT,
+        quantity_per_basis=D("0.25"),
+    )
+
+    order = make_order(items=[(D("10"), D("4"), 2)])
+
+    star_flex_stock.refresh_from_db()
+    ink.refresh_from_db()
+    small_roll = next(roll for roll in star_flex_rolls if roll.width_ft == D("5"))
+    small_roll.refresh_from_db()
+    requirements = {
+        row.stock_item_id: row
+        for row in OrderMaterialRequirement.objects.filter(order_item__order=order)
+    }
+    assert star_flex_stock.on_hand == D("1170.00")
+    assert small_roll.remaining_sqft == D("170.00")
+    assert ink.on_hand == D("10.00")
+    assert requirements[star_flex_stock.pk].quantity_required == D("80.00")
+    assert requirements[ink.pk].quantity_required == D("20.00")
+    assert all(row.status == MaterialRequirementStatus.RECORDED for row in requirements.values())
+    automatic_movements = StockMovement.objects.filter(
+        order_item__order=order, automatic_order=True
+    )
+    assert automatic_movements.count() == 2
+    assert set(automatic_movements.values_list("roll__width_ft", flat=True)) == {D("5.00"), None}
+
+
+def test_automatic_shortage_records_pending_without_partial_deduction(
+    make_order, shop, star_flex, star_flex_stock, star_flex_rolls, owner
+):
+    shop.material_deduction_mode = MaterialDeductionMode.AUTOMATIC
+    shop.save()
+    ink = StockItem.objects.create(name="Ink", kind=StockKind.INK, unit=StockUnit.LITRE)
+    inventory.add_opening_stock(user=owner, stock_item=ink, quantity=D("5"))
+    MediaTypeMaterialRecipe.objects.create(
+        media_type=star_flex,
+        stock_item=ink,
+        basis=MaterialBasis.SQFT,
+        quantity_per_basis=D("0.25"),
+    )
+
+    order = make_order(items=[(D("10"), D("4"), 2)])
+
+    star_flex_stock.refresh_from_db()
+    ink.refresh_from_db()
+    requirements = list(OrderMaterialRequirement.objects.filter(order_item__order=order))
+    assert star_flex_stock.on_hand == D("1250.00")
+    assert ink.on_hand == D("5.00")
+    assert all(row.status == MaterialRequirementStatus.PENDING for row in requirements)
+    assert not StockMovement.objects.filter(order_item__order=order, automatic_order=True).exists()
+
+
+def test_order_line_recipe_is_used_once_for_the_whole_line(
+    make_order, shop, star_flex, star_flex_rolls, owner
+):
+    shop.material_deduction_mode = MaterialDeductionMode.AUTOMATIC
+    shop.save()
+    screws = StockItem.objects.create(name="Screws", kind=StockKind.OTHER, unit=StockUnit.PIECE)
+    inventory.add_opening_stock(user=owner, stock_item=screws, quantity=D("10"))
+    MediaTypeMaterialRecipe.objects.create(
+        media_type=star_flex,
+        stock_item=screws,
+        basis=MaterialBasis.ORDER_LINE,
+        quantity_per_basis=D("1.5"),
+    )
+
+    order = make_order(items=[(D("10"), D("4"), 2)])
+
+    screws.refresh_from_db()
+    requirement = OrderMaterialRequirement.objects.get(order_item__order=order, stock_item=screws)
+    assert requirement.quantity_required == D("1.50")
+    assert screws.on_hand == D("8.50")
+
+
+def test_cancel_restores_only_automatic_order_materials(
+    make_order, shop, star_flex, star_flex_stock, star_flex_rolls, owner, desk
+):
+    shop.material_deduction_mode = MaterialDeductionMode.AUTOMATIC
+    shop.save()
+    ink = StockItem.objects.create(name="Ink", kind=StockKind.INK, unit=StockUnit.LITRE)
+    inventory.add_opening_stock(user=owner, stock_item=ink, quantity=D("30"))
+    MediaTypeMaterialRecipe.objects.create(
+        media_type=star_flex,
+        stock_item=ink,
+        basis=MaterialBasis.PIECE,
+        quantity_per_basis=D("2.5"),
+    )
+    order = make_order(items=[(D("10"), D("4"), 1)])
+    order.jobs.get().delete()
+
+    services.cancel_order(order=order, user=desk, reason="Customer changed mind")
+
+    star_flex_stock.refresh_from_db()
+    ink.refresh_from_db()
+    assert star_flex_stock.on_hand == D("1250.00")
+    assert ink.on_hand == D("30.00")
+    assert set(order.items.get().material_requirements.values_list("status", flat=True)) == {
+        MaterialRequirementStatus.CANCELLED
+    }
+    assert StockMovement.objects.filter(
+        order_item__order=order,
+        movement_type=MovementType.ADJUSTMENT,
+        automatic_order=True,
+    ).exists()
+
+
+def test_editing_automatic_order_recalculates_stock_deductions(
+    make_order, shop, star_flex, star_flex_stock, star_flex_rolls, owner, desk
+):
+    shop.material_deduction_mode = MaterialDeductionMode.AUTOMATIC
+    shop.save()
+    ink = StockItem.objects.create(name="Ink", kind=StockKind.INK, unit=StockUnit.LITRE)
+    inventory.add_opening_stock(user=owner, stock_item=ink, quantity=D("30"))
+    MediaTypeMaterialRecipe.objects.create(
+        media_type=star_flex,
+        stock_item=ink,
+        basis=MaterialBasis.PIECE,
+        quantity_per_basis=D("2.5"),
+    )
+    order = make_order(items=[(D("10"), D("4"), 1)])
+    item = order.items.get()
+    update = services.OrderInput(
+        items=[
+            services.ItemInput(
+                id=item.pk,
+                media_type=star_flex,
+                width=D("10"),
+                height=D("4"),
+                unit="ft",
+                quantity=2,
+            )
+        ]
+    )
+
+    services.update_order(order=order, user=desk, data=update)
+
+    star_flex_stock.refresh_from_db()
+    ink.refresh_from_db()
+    assert star_flex_stock.on_hand == D("1170.00")
+    assert ink.on_hand == D("25.00")
+    assert order.items.get().material_requirements.get(stock_item=ink).quantity_required == D(
+        "5.00"
+    )
+    services.cancel_order(order=order, user=desk, reason="Customer changed mind")
+    star_flex_stock.refresh_from_db()
+    ink.refresh_from_db()
+    assert star_flex_stock.on_hand == D("1250.00")
+    assert ink.on_hand == D("30.00")
+
+
+def test_manual_material_use_is_order_linked_and_supports_fractional_quantities(
+    make_order, star_flex_stock, star_flex_rolls, owner
+):
+    ink = StockItem.objects.create(name="Ink", kind=StockKind.INK, unit=StockUnit.LITRE)
+    inventory.add_opening_stock(user=owner, stock_item=ink, quantity=D("3"))
+    order = make_order()
+    order_item = order.items.get()
+    roll = next(roll for roll in star_flex_rolls if roll.width_ft == D("10"))
+
+    inventory.record_order_materials(
+        order=order,
+        user=owner,
+        lines=[
+            {"order_item": order_item, "stock_item": ink, "quantity": D("1.25")},
+            {
+                "order_item": order_item,
+                "stock_item": star_flex_stock,
+                "roll": roll,
+                "quantity": D("40"),
+            },
+        ],
+    )
+
+    ink.refresh_from_db()
+    roll.refresh_from_db()
+    assert ink.on_hand == D("1.75")
+    assert roll.remaining_sqft == D("960.00")
+    assert StockMovement.objects.filter(order_item__order=order, automatic_order=False).count() == 2
 
 
 def test_edit_keeps_quoted_rate_but_new_lines_use_current_rate(make_order, star_flex, desk):

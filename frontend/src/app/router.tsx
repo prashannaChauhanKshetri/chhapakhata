@@ -89,6 +89,7 @@ export const router = createBrowserRouter([
       { path: 'inventory/:id', element: guard(Perm.INVENTORY_VIEW, <StockItemPage />) },
       { path: 'purchases', element: guard(Perm.INVENTORY_MANAGE, <PurchasesPage />) },
       { path: 'purchases/new', element: guard(Perm.INVENTORY_MANAGE, <PurchaseFormPage />) },
+      { path: 'purchases/:id/edit', element: guard(Perm.INVENTORY_MANAGE, <PurchaseFormPage />) },
       { path: 'insights', element: guard(Perm.REPORTS_ALL, <InsightsPage />) },
       { path: 'reports', element: guard(REPORT_PERMS, <ReportsPage />) },
       { path: 'reports/:slug', element: guard(REPORT_PERMS, <ReportPage />) },

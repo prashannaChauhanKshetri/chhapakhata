@@ -1,5 +1,5 @@
-import { Button, Card, Group, Stack, Text, TextInput } from '@mantine/core';
-import { IconSearch, IconTruckDelivery } from '@tabler/icons-react';
+import { ActionIcon, Button, Card, Group, Stack, Text, TextInput, Tooltip } from '@mantine/core';
+import { IconEdit, IconPhoto, IconSearch, IconTruckDelivery } from '@tabler/icons-react';
 import { useMediaQuery } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { DataTable } from '@/components/DataTable';
@@ -7,11 +7,13 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { apiGet } from '@/api/http';
+import { openFile } from '@/api/files';
 import type { Paginated, Purchase } from '@/api/types';
 import { DualDate } from '@/components/DualDate';
 import { Money } from '@/components/Money';
 import { PageHeader } from '@/components/PageHeader';
 import { QueryError } from '@/components/QueryError';
+import { notifyError } from '@/lib/forms';
 import { formatQty } from '@/lib/format';
 import { PAGE_SIZE, useListState } from '@/lib/useListState';
 
@@ -106,11 +108,46 @@ export default function PurchasesPage() {
                 {
                   accessor: 'purchase_no',
                   title: t('Purchase'),
-                  render: (p) => (
-                    <Text size="sm" fw={500}>
-                      {p.purchase_no}
-                    </Text>
-                  ),
+                  render: (p) => {
+                    const billImage = p.bill_image;
+                    return (
+                      <Group gap="xs" wrap="nowrap">
+                        <Text size="sm" fw={500}>
+                          {p.purchase_no}
+                        </Text>
+                        {p.status === 'pending' && (
+                          <Text size="xs" c="orange" fw={600}>
+                            {t('Needs item details')}
+                          </Text>
+                        )}
+                        {billImage && (
+                          <Tooltip label={t('View supplier bill photo')}>
+                            <ActionIcon
+                              variant="subtle"
+                              aria-label={t('View supplier bill photo')}
+                              onClick={() =>
+                                void openFile(billImage).catch((error) =>
+                                  notifyError(error, t('Could not open the bill photo')),
+                                )
+                              }
+                            >
+                              <IconPhoto size={16} />
+                            </ActionIcon>
+                          </Tooltip>
+                        )}
+                        <Tooltip label={t('Edit purchase')}>
+                          <ActionIcon
+                            component={Link}
+                            to={`/purchases/${p.id}/edit`}
+                            variant="subtle"
+                            aria-label={t('Edit purchase')}
+                          >
+                            <IconEdit size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                      </Group>
+                    );
+                  },
                 },
                 {
                   accessor: 'purchase_date',

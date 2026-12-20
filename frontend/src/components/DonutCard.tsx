@@ -63,6 +63,14 @@ export function DonutCard({
               tooltipDataSource="segment"
               valueFormatter={format}
               tooltipAnimationDuration={120}
+              tooltipProps={{ wrapperStyle: { zIndex: 10 } }}
+              classNames={{
+                tooltip: classes.tooltip,
+                tooltipItem: classes.tooltipItem,
+                tooltipItemBody: classes.tooltipItemBody,
+                tooltipItemName: classes.tooltipItemName,
+                tooltipItemData: classes.tooltipItemData,
+              }}
             />
             <Stack gap={0} align="center" justify="center" className={classes.centre}>
               <Text fw={600} fz={Math.round(size / 7.5)} lh={1.15} className="num">

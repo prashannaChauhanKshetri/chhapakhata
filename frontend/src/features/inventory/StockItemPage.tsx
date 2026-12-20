@@ -287,6 +287,9 @@ export default function StockItemPage() {
                     <Text size="xs" c="dimmed" lineClamp={1}>
                       {[
                         m.roll_code,
+                        m.order_no
+                          ? `Order ${m.order_no}${m.order_item_line_no ? ` · item ${m.order_item_line_no}` : ''}`
+                          : null,
                         m.job_no && !m.reason.includes(m.job_no) ? m.job_no : null,
                         m.reason,
                       ]

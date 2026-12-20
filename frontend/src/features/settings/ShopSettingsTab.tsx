@@ -69,6 +69,7 @@ function ShopForm({ shop }: { shop: ShopSettings }) {
       default_min_sqft: toNumber(shop.default_min_sqft) as number | string,
       round_total_to_rupee: shop.round_total_to_rupee ?? false,
       track_production: shop.track_production ?? true,
+      material_deduction_mode: shop.material_deduction_mode ?? 'manual',
       front_desk_max_discount_percent: toNumber(shop.front_desk_max_discount_percent) as
         | number
         | string,
@@ -409,6 +410,31 @@ function ShopForm({ shop }: { shop: ShopSettings }) {
                       )}{' '}
                   {t('Nothing is deleted; switch it back any time.')}
                 </Alert>
+              </SectionCard>
+
+              <SectionCard
+                title={t('Material tracking')}
+                description={t('How raw materials and print rolls are deducted from stock.')}
+              >
+                <Stack gap="sm">
+                  <SegmentedControl
+                    fullWidth
+                    data={[
+                      { value: 'automatic', label: t('Automatic') },
+                      { value: 'manual', label: t('Manual') },
+                    ]}
+                    {...form.getInputProps('material_deduction_mode')}
+                  />
+                  <Alert color="slate" variant="light" icon={<IconInfoCircle size={16} />}>
+                    {form.values.material_deduction_mode === 'automatic'
+                      ? t(
+                          'Configured materials are deducted when an order is confirmed. If stock is short, no materials are deducted; review the shortage from Order Details.',
+                        )
+                      : t(
+                          'Stock is deducted only when someone records the quantities used from Order Details.',
+                        )}
+                  </Alert>
+                </Stack>
               </SectionCard>
 
               <SectionCard title={t('Document numbers')}>

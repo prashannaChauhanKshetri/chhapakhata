@@ -23,6 +23,12 @@ class PricingUnit(models.TextChoices):
     PIECE = "piece", "Per piece"
 
 
+class MaterialBasis(models.TextChoices):
+    PIECE = "piece", "Per piece"
+    SQFT = "sqft", "Per sq ft"
+    ORDER_LINE = "line", "Once per order line"
+
+
 class MediaType(BusinessOwned, TimeStampedModel):
     """An item on the rate card.
 
@@ -75,6 +81,32 @@ class MediaType(BusinessOwned, TimeStampedModel):
     @property
     def is_per_piece(self) -> bool:
         return self.pricing_unit == PricingUnit.PIECE
+
+
+class MediaTypeMaterialRecipe(BusinessOwned):
+    media_type = models.ForeignKey(
+        MediaType, on_delete=models.CASCADE, related_name="material_recipes"
+    )
+    stock_item = models.ForeignKey(
+        "inventory.StockItem", on_delete=models.PROTECT, related_name="media_recipes"
+    )
+    basis = models.CharField(max_length=8, choices=MaterialBasis.choices)
+    quantity_per_basis = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+
+    class Meta:
+        ordering = ["media_type", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["media_type", "stock_item"], name="uniq_media_material_recipe"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.media_type.name}: {self.stock_item.name}"
 
 
 class AddOnBasis(models.TextChoices):

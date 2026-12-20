@@ -52,6 +52,7 @@ class ShopSettingsSerializer(serializers.ModelSerializer):
             "default_min_sqft",
             "round_total_to_rupee",
             "front_desk_max_discount_percent",
+            "material_deduction_mode",
             "logo",
             "stamp_image",
             "signature_image",

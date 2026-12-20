@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+import mimetypes
+
 import django_filters
-from django.db.models import Count, F, ProtectedError, Q
+from django.db import transaction
+from django.db.models import Count, F, Prefetch, ProtectedError, Q
+from django.http import FileResponse
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from apps.core.activity import log_activity
@@ -12,7 +18,7 @@ from apps.core.exceptions import BusinessError
 from apps.core.permissions import Perm
 
 from . import services
-from .models import Purchase, Roll, RollStatus, StockItem, StockMovement, Supplier
+from .models import Purchase, PurchaseLine, Roll, RollStatus, StockItem, StockMovement, Supplier
 from .serializers import (
     AdjustStockSerializer,
     FinishRollSerializer,
@@ -189,12 +195,17 @@ class PurchaseViewSet(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     mixins.CreateModelMixin,
+    mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
     """Stock received from suppliers."""
 
     queryset = Purchase.objects.select_related("supplier", "created_by").prefetch_related(
-        "lines__stock_item"
+        Prefetch(
+            "lines",
+            queryset=PurchaseLine.objects.filter(is_reversed=False).select_related("stock_item"),
+            to_attr="active_purchase_lines",
+        )
     )
     serializer_class = PurchaseSerializer
     filterset_fields = ["supplier"]
@@ -202,8 +213,10 @@ class PurchaseViewSet(
     ordering_fields = ["purchase_date", "total_amount"]
     ordering = ["-purchase_date", "-id"]
     required_perms = Perm.INVENTORY_MANAGE
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     @extend_schema(request=PurchaseInputSerializer, responses={201: PurchaseSerializer})
+    @transaction.atomic
     def create(self, request, *args, **kwargs):
         serializer = PurchaseInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -214,30 +227,83 @@ class PurchaseViewSet(
             purchase_date=data["purchase_date"],
             bill_no=data.get("bill_no", ""),
             notes=data.get("notes", ""),
-            lines=[dict(line) for line in data["lines"]],
+            lines=[dict(line) for line in data.get("lines", [])],
             request=request,
         )
+        if data.get("bill_image"):
+            purchase.bill_image = data["bill_image"]
+            purchase.save(update_fields=["bill_image", "updated_at"])
         return Response(
             PurchaseSerializer(self.get_queryset().get(pk=purchase.pk)).data,
             status=status.HTTP_201_CREATED,
         )
 
+    @extend_schema(request=PurchaseInputSerializer, responses=PurchaseSerializer)
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        purchase = self.get_object()
+        serializer = PurchaseInputSerializer(data=request.data, instance=purchase)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        purchase = services.update_purchase(
+            user=request.user,
+            purchase=purchase,
+            supplier=data["supplier"],
+            purchase_date=data["purchase_date"],
+            bill_no=data.get("bill_no", ""),
+            notes=data.get("notes", ""),
+            lines=[dict(line) for line in data.get("lines", [])],
+            request=request,
+        )
+        if data.get("bill_image"):
+            purchase.bill_image = data["bill_image"]
+            purchase.save(update_fields=["bill_image", "updated_at"])
+        return Response(PurchaseSerializer(self.get_queryset().get(pk=purchase.pk)).data)
+
+    @extend_schema(responses={(200, "image/*"): bytes})
+    @action(detail=True, methods=["get"], url_path="bill-image")
+    def bill_image(self, request, pk=None):
+        purchase = self.get_object()
+        if not purchase.bill_image:
+            raise NotFound()
+        try:
+            handle = purchase.bill_image.open("rb")
+        except FileNotFoundError as exc:
+            raise NotFound() from exc
+        response = FileResponse(
+            handle,
+            content_type=mimetypes.guess_type(purchase.bill_image.name)[0]
+            or "application/octet-stream",
+        )
+        response["Cache-Control"] = "private, max-age=86400"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
 
 class StockMovementFilter(django_filters.FilterSet):
     date_from = django_filters.DateFilter(field_name="created_at", lookup_expr="date__gte")
     date_to = django_filters.DateFilter(field_name="created_at", lookup_expr="date__lte")
+    order = django_filters.NumberFilter(field_name="order_item__order_id")
 
     class Meta:
         model = StockMovement
-        fields = ["stock_item", "roll", "movement_type", "job", "created_by"]
+        fields = ["stock_item", "roll", "movement_type", "job", "order", "created_by"]
 
 
 class StockMovementViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     """Read-only stock ledger."""
 
-    queryset = StockMovement.objects.select_related("stock_item", "roll", "job", "created_by")
+    queryset = StockMovement.objects.select_related(
+        "stock_item", "roll", "job", "order_item__order", "created_by"
+    )
     serializer_class = StockMovementSerializer
     filterset_class = StockMovementFilter
-    search_fields = ["reason", "stock_item__name", "roll__code", "job__job_no"]
+    search_fields = [
+        "reason",
+        "stock_item__name",
+        "roll__code",
+        "job__job_no",
+        "order_item__order__order_no",
+    ]
     ordering = ["-created_at", "-id"]
     required_perms = Perm.INVENTORY_VIEW
