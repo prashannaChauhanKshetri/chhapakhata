@@ -1,6 +1,15 @@
-import { Alert, Anchor, Button, Grid, Group, Stack, Text } from '@mantine/core';
-import { IconDatabaseExclamation, IconReceipt2 } from '@tabler/icons-react';
+import { Alert, Anchor, Button, Card, Group, Stack, Text } from '@mantine/core';
+import {
+  IconCash,
+  IconDatabaseExclamation,
+  IconFileInvoice,
+  IconPackage,
+  IconPlus,
+  IconPrinter,
+  IconReceipt2,
+} from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
+import dayjs from 'dayjs';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
@@ -13,59 +22,58 @@ import { EmptyState } from '@/components/EmptyState';
 import { Money } from '@/components/Money';
 import { PageHeader } from '@/components/PageHeader';
 import { QueryError } from '@/components/QueryError';
-import { SectionCard } from '@/components/SectionCard';
 import { ReportSkeleton } from '@/components/Skeletons';
 import { StageBadge } from '@/components/StatusBadge';
-import { deadlineLabel, formatDate, formatNPRCompact, formatQty } from '@/lib/format';
+import { deadlineLabel, formatQty, formatRupees } from '@/lib/format';
 import { Perm } from '@/lib/permissions';
 
 import { useTracksProduction } from '../orders/useCatalog';
-import { AttendanceRegister } from '../staff/AttendanceRegister';
+import { CardHead } from './CardHead';
 import classes from './Dashboard.module.css';
-import { SalesTrendCard } from './SalesTrendCard';
-
-/** Columns shown only where there is room; on a phone they fold into the first. */
-const WIDE = '(min-width: 48em)';
+import { DuesFollowUpCard, LowStockCard, RecentPaymentsCard } from './ListCards';
+import { CollectedMonthCard, DuesCard, SalesMonthCard } from './MonthCards';
+import { MonthMix } from './MonthMix';
+import { SalesCollectionsCard } from './SalesCollectionsCard';
+import { CalendarCard, StaffTodayCard } from './StaffCards';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-/** One figure in the "today" strip; a link when there is a page behind it. */
+/** One figure for today (front desk and operators; the owner sees the month). */
 function Figure({
   label,
   value,
   sub,
   to,
-  color,
+  icon,
 }: {
   label: string;
   value: ReactNode;
   sub?: ReactNode;
   to?: string;
-  color?: string;
+  icon: ReactNode;
 }) {
   const body = (
     <>
-      <div className={classes.label}>{label}</div>
-      <div className={classes.value} style={color ? { color } : undefined}>
-        {value}
-      </div>
-      {sub && <div className={classes.sub}>{sub}</div>}
+      <Group justify="space-between" align="flex-start" wrap="nowrap">
+        <Text size="sm" fw={500} c="slate.7">
+          {label}
+        </Text>
+        <span className={classes.figureIcon}>{icon}</span>
+      </Group>
+      <Text className={classes.bigValue}>{value}</Text>
+      {sub && (
+        <Text size="xs" c="dimmed" mt={4}>
+          {sub}
+        </Text>
+      )}
     </>
   );
   return to ? (
-    <Link to={to} className={classes.figure}>
+    <Card component={Link} to={to} className={classes.todayCard}>
       {body}
-    </Link>
+    </Card>
   ) : (
-    <div className={classes.figure}>{body}</div>
-  );
-}
-
-function SeeAll({ to, children }: { to: string; children: ReactNode }) {
-  return (
-    <Anchor component={Link} to={to} size="sm">
-      {children}
-    </Anchor>
+    <Card className={classes.todayCard}>{body}</Card>
   );
 }
 
@@ -91,60 +99,39 @@ export default function DashboardPage() {
 
   const jobs = data?.jobs;
   const late = (deadline: string | null) => deadline !== null && new Date(deadline) < new Date();
-  const weekday = data ? WEEKDAYS[new Date(`${data.date}T00:00:00`).getDay()] : '';
-
-  const readyCard = tracks && data?.ready_orders && (
-    <SectionCard title={t('Ready for collection')} flush>
-      {data.ready_orders.length === 0 ? (
-        <EmptyState compact title={t('No orders waiting')} />
-      ) : (
-        <DataTable
-          records={data.ready_orders}
-          noHeader
-          verticalSpacing={8}
-          highlightOnHover
-          onRowClick={({ record }) => void navigate(`/orders/${record.id}`)}
-          columns={[
-            {
-              accessor: 'order_no',
-              render: (o) => (
-                <div>
-                  <Text size="sm" fw={500}>
-                    {o.order_no}
-                  </Text>
-                  <Text size="xs" c="dimmed">
-                    {o.customer} · {o.phone}
-                  </Text>
-                </div>
-              ),
-            },
-            {
-              accessor: 'total',
-              textAlign: 'right',
-              render: (o) => <Money value={o.total} size="sm" />,
-            },
-          ]}
-        />
-      )}
-    </SectionCard>
-  );
+  const weekday = data ? t(WEEKDAYS[new Date(`${data.date}T00:00:00`).getDay()]) : '';
+  const staff = can(Perm.STAFF_MANAGE);
+  const owner = Boolean(data?.month);
 
   return (
     <>
       <PageHeader
-        title={today?.bs_long ?? t('Today')}
-        description={data ? `${t(weekday)} · ${formatDate(data.date)}` : undefined}
+        title={today && data ? `${weekday}, ${today.bs_long}` : t('Today')}
+        description={
+          data
+            ? `${dayjs(data.date).format('D MMMM YYYY')}. ${
+                owner ? t('Here is how the shop is doing this month.') : t('Here is today so far.')
+              }`
+            : undefined
+        }
         actions={
-          can(Perm.PAYMENTS_RECEIVE) && (
-            <Button
-              component={Link}
-              to="/payments?receive=1"
-              variant="default"
-              leftSection={<IconReceipt2 size={16} />}
-            >
-              {t('Receive payment')}
-            </Button>
-          )
+          <>
+            {can(Perm.PAYMENTS_RECEIVE) && (
+              <Button
+                component={Link}
+                to="/payments?receive=1"
+                variant="default"
+                leftSection={<IconReceipt2 size={16} />}
+              >
+                {t('Receive payment')}
+              </Button>
+            )}
+            {can(Perm.ORDERS_MANAGE) && (
+              <Button component={Link} to="/orders/new" leftSection={<IconPlus size={16} />}>
+                {t('New order')}
+              </Button>
+            )}
+          </>
         }
       />
 
@@ -156,7 +143,7 @@ export default function DashboardPage() {
                 <strong>{t('Backup needs attention.')}</strong>{' '}
                 {data.backup.last_success_at
                   ? t('The last good backup was on {{date}}.', {
-                      date: formatDate(data.backup.last_success_at),
+                      date: dayjs(data.backup.last_success_at).format('D MMM YYYY'),
                     })
                   : t('No backup has been taken yet.')}
               </Text>
@@ -167,55 +154,42 @@ export default function DashboardPage() {
           </Alert>
         )}
 
-        {/* -- Today in figures ------------------------------------------------------ */}
-        {data && (
-          <div className={classes.today}>
+        {/* -- The month in figures (owner) ------------------------------------------- */}
+        {data?.month && (
+          <>
+            <div className={classes.rowFour}>
+              <SalesMonthCard month={data.month} />
+              <CollectedMonthCard month={data.month} />
+              {data.dues && <DuesCard dues={data.dues} byAge={data.month.dues_by_age} />}
+              {staff && <CalendarCard />}
+            </div>
+            <div className={staff ? classes.rowTrend : undefined}>
+              <SalesCollectionsCard />
+              {staff && <StaffTodayCard />}
+            </div>
+          </>
+        )}
+
+        {/* -- Today in figures (front desk, operators) ------------------------------ */}
+        {data && !owner && (
+          <div className={classes.rowFour}>
             {data.today && (
               <>
                 <Figure
                   label={t('Sales today')}
-                  value={formatNPRCompact(data.today.sales)}
+                  value={formatRupees(data.today.sales)}
                   sub={t('{{count}} invoices', { count: data.today.invoices })}
                   to={can(Perm.INVOICES_VIEW) ? '/invoices' : undefined}
+                  icon={<IconFileInvoice size={18} />}
                 />
                 <Figure
                   label={t('Collected today')}
-                  value={formatNPRCompact(data.today.collections)}
+                  value={formatRupees(data.today.collections)}
                   sub={t('{{count}} payments', { count: data.today.payments })}
                   to={can(Perm.PAYMENTS_VIEW) ? '/payments' : undefined}
+                  icon={<IconCash size={18} />}
                 />
               </>
-            )}
-            {data.dues && (
-              <Figure
-                label={t('Dues to collect')}
-                value={formatNPRCompact(data.dues.total)}
-                color={
-                  Number(data.dues.over_90_days) > 0 ? 'var(--mantine-color-red-7)' : undefined
-                }
-                sub={t('{{count}} customers · {{amount}} over 90 days', {
-                  count: data.dues.customers,
-                  amount: formatNPRCompact(data.dues.over_90_days),
-                })}
-                to="/reports/pending-dues"
-              />
-            )}
-            {jobs && tracks && (
-              <Figure
-                label={t('Jobs due today')}
-                value={jobs.due_today}
-                sub={
-                  <>
-                    {jobs.overdue > 0 && (
-                      <Text span size="xs" c="red.7" fw={600}>
-                        {t('{{count}} overdue', { count: jobs.overdue })} ·{' '}
-                      </Text>
-                    )}
-                    {t('{{open}} open', { open: jobs.open })}
-                  </>
-                }
-                to="/production"
-              />
             )}
             {data.my_production && (
               <Figure
@@ -223,248 +197,145 @@ export default function DashboardPage() {
                 value={`${formatQty(data.my_production.sqft)} sq ft`}
                 sub={t('{{count}} jobs', { count: data.my_production.jobs })}
                 to="/reports/operator-log"
+                icon={<IconPrinter size={18} />}
               />
             )}
-            {data.low_stock && !data.dues && (
+            {data.low_stock && (
               <Figure
                 label={t('Low stock')}
                 value={data.low_stock.length}
                 sub={t('items below their set level')}
                 to="/inventory?low=true"
+                icon={<IconPackage size={18} />}
               />
             )}
           </div>
         )}
 
-        <Grid gap="md">
-          {/* -- Work ------------------------------------------------------------------ */}
-          <Grid.Col span={{ base: 12, lg: 8 }}>
-            <Stack gap="md">
-              {data?.overdue_jobs && tracks && (
-                <SectionCard
-                  title={t('Jobs to deliver')}
-                  description={t('Due today and late, oldest first')}
-                  actions={<SeeAll to="/production">{t('Production board')}</SeeAll>}
-                  flush
-                >
-                  {data.overdue_jobs.length === 0 ? (
-                    <EmptyState compact title={t('Nothing is late')} />
-                  ) : (
-                    <DataTable
-                      records={data.overdue_jobs}
-                      verticalSpacing={8}
-                      highlightOnHover
-                      onRowClick={() => void navigate('/production')}
-                      columns={[
-                        {
-                          accessor: 'job_no',
-                          title: t('Job'),
-                          noWrap: true,
-                          render: (j) => (
-                            <div>
-                              <Text size="sm" fw={500}>
-                                {j.job_no}
-                              </Text>
-                              {/* On a phone the other columns fold into this line. */}
-                              <Text size="xs" c="dimmed" hiddenFrom="sm" lineClamp={1}>
-                                {j.customer} · {j.media} · {j.stage_label}
-                              </Text>
-                            </div>
-                          ),
-                        },
-                        { accessor: 'customer', title: t('Customer'), visibleMediaQuery: WIDE },
-                        { accessor: 'media', title: t('Material'), visibleMediaQuery: WIDE },
-                        { accessor: 'stage_label', title: t('Stage'), visibleMediaQuery: WIDE },
-                        {
-                          accessor: 'deadline',
-                          title: t('Due'),
-                          textAlign: 'right',
-                          noWrap: true,
-                          render: (j) => (
-                            <Text size="sm" fw={600} c={late(j.deadline) ? 'red.7' : 'amber.8'}>
-                              {deadlineLabel(j.deadline)}
-                            </Text>
-                          ),
-                        },
-                      ]}
-                    />
-                  )}
-                </SectionCard>
-              )}
-              {/* No sales chart (front desk): orders to hand over fill this column. */}
-              {data?.sales_trend ? <SalesTrendCard data={data.sales_trend} /> : readyCard}
-            </Stack>
-          </Grid.Col>
-
-          <Grid.Col span={{ base: 12, lg: 4 }}>
-            <Stack gap="md">
-              {jobs && tracks && (
-                <SectionCard
-                  title={t('In production')}
-                  actions={<SeeAll to="/production">{t('Open board')}</SeeAll>}
-                  flush
-                >
-                  <div style={{ borderTop: '1px solid var(--ck-border)' }}>
-                    {jobs.by_stage.map((s) => (
-                      <Link key={s.stage} to="/production" className={classes.stage}>
-                        <StageBadge stage={s.stage} full />
-                        <strong>{s.count}</strong>
-                      </Link>
-                    ))}
-                  </div>
-                </SectionCard>
-              )}
-              {data?.sales_trend && readyCard}
-              {data?.low_stock && (
-                <SectionCard
-                  title={t('Low stock')}
-                  actions={<SeeAll to="/inventory">{t('Inventory')}</SeeAll>}
-                  flush
-                >
-                  {data.low_stock.length === 0 ? (
-                    <EmptyState compact title={t('Stock levels are fine')} />
-                  ) : (
-                    <DataTable
-                      records={data.low_stock}
-                      noHeader
-                      verticalSpacing={8}
-                      highlightOnHover
-                      onRowClick={({ record }) => void navigate(`/inventory/${record.id}`)}
-                      columns={[
-                        { accessor: 'name' },
-                        {
-                          accessor: 'on_hand',
-                          textAlign: 'right',
-                          render: (i) => (
-                            <Text size="sm" className="num">
-                              <Text span c="amber.8" fw={600}>
-                                {formatQty(i.on_hand)}
-                              </Text>{' '}
-                              / {formatQty(i.low_stock_level)} {i.unit}
-                            </Text>
-                          ),
-                        },
-                      ]}
-                    />
-                  )}
-                </SectionCard>
-              )}
-            </Stack>
-          </Grid.Col>
-        </Grid>
-
-        {/* -- Staff attendance (owner) -------------------------------------------- */}
-        {can(Perm.STAFF_MANAGE) && <AttendanceRegister withLink />}
-
-        {/* -- Money ------------------------------------------------------------------ */}
-        <Grid gap="md">
-          {data?.dues_follow_up && data.dues_follow_up.length > 0 && (
-            <Grid.Col span={{ base: 12, lg: 6 }}>
-              <SectionCard
-                title={t('Dues to follow up')}
-                description={t('Oldest unpaid first')}
-                actions={<SeeAll to="/ledger/balances">{t('All balances')}</SeeAll>}
-                flush
-              >
-                <DataTable
-                  records={data.dues_follow_up}
-                  idAccessor="customer_id"
-                  verticalSpacing={8}
-                  highlightOnHover
-                  onRowClick={({ record }) => void navigate(`/customers/${record.customer_id}`)}
-                  columns={[
-                    {
-                      accessor: 'name',
-                      title: t('Customer'),
-                      render: (d) => (
-                        <div>
-                          <Text size="sm" fw={500}>
-                            {d.name}
-                          </Text>
-                          <Text size="xs" c="dimmed" hiddenFrom="sm">
-                            {t('Due since {{date}} BS', { date: d.oldest_due_date_bs })}
-                            {d.phone ? ` · ${d.phone}` : ''}
-                          </Text>
-                        </div>
-                      ),
-                    },
-                    {
-                      accessor: 'phone',
-                      title: t('Phone'),
-                      visibleMediaQuery: WIDE,
-                      render: (d) => d.phone || '—',
-                    },
-                    {
-                      accessor: 'oldest_due_date_bs',
-                      title: t('Due since'),
-                      noWrap: true,
-                      visibleMediaQuery: WIDE,
-                      render: (d) => `${d.oldest_due_date_bs} BS`,
-                    },
-                    {
-                      accessor: 'balance',
-                      title: t('Balance'),
-                      textAlign: 'right',
-                      render: (d) => <Money value={d.balance} size="sm" c="red.7" fw={600} />,
-                    },
-                  ]}
-                />
-              </SectionCard>
-            </Grid.Col>
-          )}
-          {data?.recent_payments && (
-            <Grid.Col span={{ base: 12, lg: 6 }}>
-              <SectionCard
-                title={t('Recent payments')}
-                actions={<SeeAll to="/payments">{t('All payments')}</SeeAll>}
-                flush
-              >
-                {data.recent_payments.length === 0 ? (
-                  <EmptyState compact title={t('No payments yet')} />
+        {/* -- Production (only for shops that track it) ------------------------------- */}
+        {tracks && (data?.overdue_jobs || data?.ready_orders) && (
+          <div className={classes.rowTrend}>
+            {data?.overdue_jobs ? (
+              <Card className={classes.listCard} p={0}>
+                <div className={classes.flushHead}>
+                  <CardHead
+                    title={t('Jobs to deliver')}
+                    description={
+                      jobs
+                        ? t('{{due}} due today, {{late}} late, {{open}} open', {
+                            due: jobs.due_today,
+                            late: jobs.overdue,
+                            open: jobs.open,
+                          })
+                        : t('Due today and late, oldest first')
+                    }
+                    link={{ to: '/production', label: t('Production board') }}
+                  />
+                </div>
+                {data.overdue_jobs.length === 0 ? (
+                  <EmptyState compact title={t('Nothing is late')} />
                 ) : (
                   <DataTable
-                    records={data.recent_payments}
+                    records={data.overdue_jobs}
                     verticalSpacing={8}
+                    highlightOnHover
+                    onRowClick={() => void navigate('/production')}
                     columns={[
+                      { accessor: 'job_no', title: t('Job'), noWrap: true },
+                      { accessor: 'customer', title: t('Customer') },
                       {
-                        accessor: 'customer',
-                        title: t('From'),
-                        render: (p) => (
-                          <div>
-                            <Text size="sm" fw={500} lineClamp={1}>
-                              {p.customer}
-                            </Text>
-                            <Text size="xs" c="dimmed">
-                              {p.receipt_no}
-                              <Text span size="xs" hiddenFrom="sm">
-                                {' '}
-                                · {p.mode} · {formatDate(p.payment_date)}
-                              </Text>
-                            </Text>
-                          </div>
-                        ),
-                      },
-                      { accessor: 'mode', title: t('Mode'), visibleMediaQuery: WIDE },
-                      {
-                        accessor: 'payment_date',
-                        title: t('Date'),
-                        noWrap: true,
-                        visibleMediaQuery: WIDE,
-                        render: (p) => formatDate(p.payment_date),
+                        accessor: 'stage_label',
+                        title: t('Stage'),
+                        visibleMediaQuery: '(min-width: 48em)',
                       },
                       {
-                        accessor: 'amount',
-                        title: t('Amount'),
+                        accessor: 'deadline',
+                        title: t('Due'),
                         textAlign: 'right',
-                        render: (p) => <Money value={p.amount} size="sm" fw={600} />,
+                        noWrap: true,
+                        render: (j) => (
+                          <Text size="sm" fw={600} c={late(j.deadline) ? 'red.7' : 'amber.8'}>
+                            {deadlineLabel(j.deadline)}
+                          </Text>
+                        ),
                       },
                     ]}
                   />
                 )}
-              </SectionCard>
-            </Grid.Col>
-          )}
-        </Grid>
+              </Card>
+            ) : (
+              <span />
+            )}
+            <Stack gap="md">
+              {jobs && (
+                <Card className={classes.listCard} p={0}>
+                  <div className={classes.flushHead}>
+                    <CardHead
+                      title={t('In production')}
+                      link={{ to: '/production', label: t('Open board') }}
+                    />
+                  </div>
+                  {jobs.by_stage.map((s) => (
+                    <Link key={s.stage} to="/production" className={classes.stage}>
+                      <StageBadge stage={s.stage} full />
+                      <strong>{s.count}</strong>
+                    </Link>
+                  ))}
+                </Card>
+              )}
+              {data?.ready_orders && (
+                <Card className={classes.listCard}>
+                  <CardHead title={t('Ready for collection')} />
+                  {data.ready_orders.length === 0 ? (
+                    <EmptyState compact title={t('No orders waiting')} />
+                  ) : (
+                    <div className={classes.rows}>
+                      {data.ready_orders.map((o) => (
+                        <Group
+                          key={o.id}
+                          className={classes.row}
+                          justify="space-between"
+                          wrap="nowrap"
+                        >
+                          <div style={{ minWidth: 0 }}>
+                            <Anchor component={Link} to={`/orders/${o.id}`} size="sm" fw={500}>
+                              {o.order_no}
+                            </Anchor>
+                            <Text size="xs" c="dimmed" lineClamp={1}>
+                              {o.customer}
+                            </Text>
+                          </div>
+                          <Money value={o.total} size="sm" />
+                        </Group>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+              )}
+            </Stack>
+          </div>
+        )}
+
+        {/* -- Who to call, what to order, what came in --------------------------------- */}
+        {data && (data.dues_follow_up || data.low_stock || data.recent_payments) && (
+          <div className={classes.rowList}>
+            {data.dues_follow_up && (
+              <DuesFollowUpCard rows={data.dues_follow_up} today={data.date} />
+            )}
+            {data.low_stock && <LowStockCard items={data.low_stock} />}
+            {data.recent_payments && (
+              <RecentPaymentsCard
+                rows={data.recent_payments}
+                lastTwoDays={data.payments_last_2_days}
+                today={data.date}
+              />
+            )}
+          </div>
+        )}
+
+        {/* -- This month at a glance (owner) ------------------------------------------ */}
+        {data?.month && <MonthMix month={data.month} tracksProduction={tracks} />}
+
         {!data && <ReportSkeleton />}
       </Stack>
     </>

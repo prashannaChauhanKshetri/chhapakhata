@@ -1,6 +1,22 @@
-import { Button, Card, Group, Loader, Select, SimpleGrid, Stack, Table, Text } from '@mantine/core';
+import {
+  ActionIcon,
+  Button,
+  Card,
+  Group,
+  Loader,
+  Select,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+} from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
-import { IconFileSpreadsheet, IconPrinter } from '@tabler/icons-react';
+import {
+  IconChevronLeft,
+  IconChevronRight,
+  IconFileSpreadsheet,
+  IconPrinter,
+} from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState } from 'react';
@@ -15,9 +31,12 @@ import { EmptyState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { QueryError } from '@/components/QueryError';
 import { ReportSkeleton } from '@/components/Skeletons';
+import { StatCard } from '@/components/StatCard';
 import { notifyError } from '@/lib/forms';
-import { formatAmount, formatDate, formatQty } from '@/lib/format';
+import { formatAmount, formatDate, formatNPR, formatQty } from '@/lib/format';
 import { Perm } from '@/lib/permissions';
+
+import { OrderDateField } from '../orders/OrderDateField';
 
 function cell(value: string | number | null | undefined, column: ReportColumn): string {
   if (value === null || value === undefined || value === '') return '';
@@ -38,6 +57,7 @@ function cell(value: string | number | null | undefined, column: ReportColumn): 
 
 const NUMERIC = new Set(['money', 'sqft', 'number', 'percent']);
 const iso = (d: dayjs.Dayjs) => d.format('YYYY-MM-DD');
+const shiftDay = (day: string, by: number) => iso(dayjs(day).add(by, 'day'));
 
 export default function ReportPage() {
   const { t } = useTranslation();
@@ -112,31 +132,51 @@ export default function ReportPage() {
               leftSection={<IconPrinter size={16} />}
               onClick={() => void download('pdf')}
             >
-              {t('Print / PDF')}
+              {t('Print')}
             </Button>
             <Button
               variant="default"
               leftSection={<IconFileSpreadsheet size={16} />}
               onClick={() => void download('xlsx')}
             >
-              {t('Excel')}
+              {t('Download Excel')}
             </Button>
           </>
         }
       />
-      {(usesRange || usesDay) && (
+      {usesDay && (
+        <Group gap="sm" align="flex-end" wrap="nowrap" mb="lg" maw={560}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <OrderDateField
+              value={day}
+              onChange={setDay}
+              label={slug === 'pending-dues' ? t('As of') : t('Day')}
+              showHint={false}
+            />
+          </div>
+          <ActionIcon
+            variant="default"
+            size={36}
+            onClick={() => day && setDay(shiftDay(day, -1))}
+            aria-label={t('Previous day')}
+          >
+            <IconChevronLeft size={18} />
+          </ActionIcon>
+          <ActionIcon
+            variant="default"
+            size={36}
+            disabled={!day || day >= today}
+            onClick={() => day && setDay(shiftDay(day, 1))}
+            aria-label={t('Next day')}
+          >
+            <IconChevronRight size={18} />
+          </ActionIcon>
+          {isFetching && report && <Loader size="xs" color="slate.4" mb={10} />}
+        </Group>
+      )}
+      {usesRange && (
         <Card mb="lg" padding="md">
           <Group gap="sm" align="flex-end" wrap="wrap">
-            {usesDay && (
-              <DatePickerInput
-                label={slug === 'pending-dues' ? t('As of') : t('Day')}
-                valueFormat="ddd D MMM YYYY"
-                maxDate={today}
-                value={day}
-                onChange={(v) => setDay(v as string | null)}
-                w={220}
-              />
-            )}
             {usesRange && (
               <>
                 <DatePickerInput
@@ -196,28 +236,26 @@ export default function ReportPage() {
                 base: 1,
                 xs: 2,
                 md: Math.min(report.summary.length, 3),
-                lg: Math.min(report.summary.length, 5),
+                lg: Math.min(report.summary.length, 4),
               }}
               spacing="md"
             >
               {report.summary.map((m) => (
-                <Card key={m.label} padding="md">
-                  <Text size="sm" c="dimmed" fw={500}>
-                    {t(m.label)}
-                  </Text>
-                  <Text fz={22} fw={600}>
-                    {m.kind === 'money'
-                      ? `Rs. ${cell(m.value, { key: '', label: '', kind: 'money' })}`
-                      : cell(m.value, { key: '', label: '', kind: m.kind })}
-                    {m.kind === 'sqft' ? ' sq ft' : ''}
-                  </Text>
-                </Card>
+                <StatCard
+                  key={m.label}
+                  label={t(m.label)}
+                  value={
+                    m.kind === 'money'
+                      ? formatNPR(m.value)
+                      : `${cell(m.value, { key: '', label: '', kind: m.kind })}${m.kind === 'sqft' ? ' sq ft' : ''}`
+                  }
+                />
               ))}
             </SimpleGrid>
           )}
           {report.tables.map((table) => (
             <Card key={table.title} padding={0}>
-              <Text fw={600} px="lg" pt="md" pb="sm">
+              <Text fw={600} px="var(--ck-card-pad)" pt="var(--ck-card-pad)" pb="md">
                 {t(table.title)}
               </Text>
               {table.rows.length === 0 ? (
@@ -251,7 +289,7 @@ export default function ReportPage() {
                     </Table.Tbody>
                     {table.totals && (
                       <Table.Tfoot>
-                        <Table.Tr bg="slate.0">
+                        <Table.Tr bg="var(--ck-subtle)">
                           {table.columns.map((c) => (
                             <Table.Td
                               key={c.key}

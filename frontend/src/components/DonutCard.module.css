@@ -1,0 +1,64 @@
+.body {
+  min-height: 120px;
+}
+
+.chart {
+  flex-shrink: 0;
+}
+
+.tooltip {
+  max-width: min(320px, calc(100vw - 32px));
+}
+
+.tooltipItem {
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.tooltipItemBody {
+  flex: 1;
+  min-width: 0;
+  margin-inline-end: 0;
+}
+
+.tooltipItemName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+.tooltipItemData {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* The figure in the hole; clicks pass through to the segments under it. */
+.centre {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.legend {
+  flex: 1;
+  min-width: 0;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* Narrow cards (phones, three in a row on a laptop): legend under the donut. */
+@mixin smaller-than $mantine-breakpoint-xs {
+  .body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .chart {
+    align-self: center;
+  }
+}

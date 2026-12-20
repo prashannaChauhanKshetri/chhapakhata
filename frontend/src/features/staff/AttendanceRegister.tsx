@@ -262,6 +262,12 @@ export function AttendanceRegister({ pickedDay, onPickDay, withLink }: Attendanc
           <b className={classes.settled}>·</b>
           {t('Before the opening balance')}
         </span>
+        <span className={classes.summary}>
+          {t('So far: {{absent}} absent days, {{worked}} Saturdays worked', {
+            absent: register.rows.reduce((n, r) => n + r.absent, 0),
+            worked: register.rows.reduce((n, r) => n + r.worked, 0),
+          })}
+        </span>
       </div>
     </Card>
   );

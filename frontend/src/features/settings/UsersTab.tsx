@@ -3,6 +3,7 @@ import {
   Alert,
   Badge,
   Button,
+  Card,
   Checkbox,
   Group,
   Menu,
@@ -42,9 +43,10 @@ import { ROLE_LABELS } from '@/lib/permissions';
 const LIMITED = new Set(['finance', 'front_desk']);
 
 const ROLE_COLOURS: Record<string, string> = {
-  owner: 'slate',
-  finance: 'teal',
-  front_desk: 'blue',
+  owner: 'orange',
+  finance: 'blue',
+
+  front_desk: 'teal',
   operator: 'violet',
 };
 
@@ -265,6 +267,7 @@ export function UsersTab() {
     queryKey: ['users'],
     queryFn: () => apiGet<Paginated<User>>('/api/v1/users/', { page_size: 100 }),
   });
+  const tracksProduction = useTracksProduction();
   const users = data?.results ?? [];
   const active = users.filter((u) => u.is_active).length;
   const open = (title: string, node: (close: () => void) => React.ReactNode) => {
@@ -380,6 +383,18 @@ export function UsersTab() {
           ]}
         />
       </SectionCard>
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+        {roleOptions(tracksProduction).map((r) => (
+          <Card key={r.value} padding="md">
+            <Badge color={ROLE_COLOURS[r.value] ?? 'blue'} mb={8}>
+              {t(r.label)}
+            </Badge>
+            <Text size="sm" c="dimmed">
+              {t(ROLE_HELP[r.value] ?? '')}
+            </Text>
+          </Card>
+        ))}
+      </SimpleGrid>
     </Stack>
   );
 }

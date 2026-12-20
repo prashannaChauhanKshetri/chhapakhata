@@ -1,0 +1,18 @@
+/* Views and search share one row; the search drops below on narrow screens. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-md);
+}
+
+.views {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.search {
+  flex: 1 1 280px;
+  min-width: 0;
+}

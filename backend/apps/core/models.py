@@ -58,6 +58,11 @@ class PrintHeader(models.TextChoices):
     CENTER = "center", "Letterhead: shop in the centre"
 
 
+class MaterialDeductionMode(models.TextChoices):
+    AUTOMATIC = "automatic", "Automatic"
+    MANUAL = "manual", "Manual"
+
+
 def branding_path(instance: ShopSettings, filename: str) -> str:
     return f"branding/{instance.business_id}/{filename}"
 
@@ -142,6 +147,13 @@ class ShopSettings(models.Model):
         default=True,
         help_text="Production board, job stages and Deliver on orders. Off: orders are "
         "simply confirmed, then billed and paid.",
+    )
+    material_deduction_mode = models.CharField(
+        max_length=10,
+        choices=MaterialDeductionMode.choices,
+        default=MaterialDeductionMode.MANUAL,
+        help_text="Automatic deductions use each media type's recipe when an order is confirmed. "
+        "Manual deductions are entered from Order Details.",
     )
     quotation_validity_days = models.PositiveSmallIntegerField(default=7)
     quotation_terms = models.TextField(

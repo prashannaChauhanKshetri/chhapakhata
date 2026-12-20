@@ -1,5 +1,5 @@
-import { Alert, Button, Card, Group, SimpleGrid, Stack, Text } from '@mantine/core';
-import { IconCloudUpload, IconDatabase, IconDownload } from '@tabler/icons-react';
+import { Alert, Button, Card, Group, SimpleGrid, Stack, Text, ThemeIcon } from '@mantine/core';
+import { IconAlertTriangle, IconCheck, IconCloudUpload, IconDownload } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DataTable } from '@/components/DataTable';
 import { useState } from 'react';
@@ -32,6 +32,7 @@ export function BackupsTab() {
   });
   const runs = data?.results ?? [];
   const lastOk = runs.find((r) => r.status === 'success');
+  const latestOk = !!runs[0] && runs[0].status === 'success';
 
   const runNow = async () => {
     setRunning(true);
@@ -66,9 +67,13 @@ export function BackupsTab() {
         {can(Perm.SYSTEM_BACKUP) && (
           <Card>
             <Group gap="sm" align="flex-start" wrap="nowrap">
-              <IconDatabase size={22} stroke={1.6} color="var(--ck-text-strong)" />
+              <ThemeIcon variant="light" color={latestOk ? 'green' : 'amber'} size={40} radius="md">
+                {latestOk ? <IconCheck size={20} /> : <IconAlertTriangle size={20} />}
+              </ThemeIcon>
               <Stack gap={4} style={{ flex: 1 }}>
-                <Text fw={600}>{t('Automatic backup')}</Text>
+                <Text fw={600}>
+                  {latestOk ? t('The last backup worked') : t('Automatic backup')}
+                </Text>
                 <Text size="sm" c="dimmed">
                   {t(
                     'Runs every night on the shop computer. 14 daily, 8 weekly and 12 monthly copies are kept.',
@@ -95,7 +100,9 @@ export function BackupsTab() {
         {can(Perm.SETTINGS_MANAGE) && (
           <Card>
             <Group gap="sm" align="flex-start" wrap="nowrap">
-              <IconDownload size={22} stroke={1.6} color="var(--ck-text-strong)" />
+              <ThemeIcon variant="light" color="slate" size={40} radius="md">
+                <IconDownload size={20} />
+              </ThemeIcon>
               <Stack gap={4} style={{ flex: 1 }}>
                 <Text fw={600}>{t('Export all data')}</Text>
                 <Text size="sm" c="dimmed">

@@ -22,8 +22,8 @@ export const ORDER_STATUS: Record<string, StatusStyle> = {
   quotation: { label: 'Quotation', color: 'slate' },
   confirmed: { label: 'Confirmed', color: 'blue' },
   in_production: { label: 'In production', color: 'amber' },
-  ready: { label: 'Ready', color: 'green' },
-  delivered: { label: 'Delivered', color: 'slate' },
+  ready: { label: 'Ready', color: 'teal' },
+  delivered: { label: 'Delivered', color: 'green' },
   cancelled: { label: 'Cancelled', color: 'red' },
 };
 

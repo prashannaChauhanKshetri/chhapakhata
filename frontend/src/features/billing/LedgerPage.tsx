@@ -11,7 +11,16 @@ import {
   Text,
   TextInput,
 } from '@mantine/core';
-import { IconFileSpreadsheet, IconPrinter, IconSearch } from '@tabler/icons-react';
+import {
+  IconAlertTriangle,
+  IconCash,
+  IconFileInvoice,
+  IconFileSpreadsheet,
+  IconNotebook,
+  IconPrinter,
+  IconSearch,
+} from '@tabler/icons-react';
+import { useMediaQuery } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { DataTable } from '@/components/DataTable';
 import { useState } from 'react';
@@ -21,7 +30,9 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { openFile } from '@/api/files';
 import { apiGet, withQuery } from '@/api/http';
 import type { LedgerEntry, LedgerSummary, LedgerSummaryRow, Paginated } from '@/api/types';
+import { useAuth } from '@/auth/AuthContext';
 import { Balance } from '@/components/Balance';
+import chartClasses from '@/components/Charts.module.css';
 import { DualDate } from '@/components/DualDate';
 import { Money } from '@/components/Money';
 import { PageHeader } from '@/components/PageHeader';
@@ -35,7 +46,10 @@ import { QueryError } from '@/components/QueryError';
 import { StatCard } from '@/components/StatCard';
 import { notifyError } from '@/lib/forms';
 import { formatAmount, formatDate, formatNPRCompact, toNumber } from '@/lib/format';
+import { Perm } from '@/lib/permissions';
 import { PAGE_SIZE, useListState } from '@/lib/useListState';
+
+import { BalanceMoveCard, OwedTrendCard } from './LedgerCharts';
 
 const ENTRY_TYPES = [
   { value: 'opening', label: 'Opening balance' },
@@ -59,6 +73,8 @@ function usePeriod(initial: string) {
 
 function BalancesTab() {
   const { t } = useTranslation();
+  const { can } = useAuth();
+  const wide = useMediaQuery('(min-width: 48em)');
   const { period, setPeriod, resolved, ready } = usePeriod('this_fy');
   // Page, sort, search and the due/advance filter live in the address bar.
   const list = useListState(['balance'] as const, '-closing_balance');
@@ -86,22 +102,30 @@ function BalancesTab() {
       <SimpleGrid cols={{ base: 2, md: 4 }} spacing="sm">
         <StatCard
           label={t('Opening balance')}
+          icon={<IconNotebook size={18} />}
+          accent="slate"
           loading={!totals}
           value={formatNPRCompact(totals?.opening_balance)}
           hint={resolved.from ? t('on {{date}}', { date: formatDate(resolved.from) }) : undefined}
         />
         <StatCard
           label={t('Billed in period')}
+          icon={<IconFileInvoice size={18} />}
+          accent="orange"
           loading={!totals}
           value={formatNPRCompact(totals?.debit)}
         />
         <StatCard
           label={t('Received in period')}
+          icon={<IconCash size={18} />}
+          accent="green"
           loading={!totals}
           value={formatNPRCompact(totals?.credit)}
         />
         <StatCard
           label={t('Closing receivable')}
+          icon={<IconAlertTriangle size={18} />}
+          accent="red"
           loading={!totals}
           value={formatNPRCompact(totals?.receivable)}
           tone={toNumber(totals?.receivable) > 0 ? 'danger' : 'default'}
@@ -112,6 +136,13 @@ function BalancesTab() {
           }
         />
       </SimpleGrid>
+
+      {wide && totals && (
+        <div className={can(Perm.REPORTS_ALL) ? chartClasses.pair : undefined}>
+          <BalanceMoveCard totals={totals} />
+          {can(Perm.REPORTS_ALL) && <OwedTrendCard />}
+        </div>
+      )}
 
       <Card padding={0}>
         <Group p="md" gap="sm" wrap="wrap" align="flex-end">
@@ -206,7 +237,11 @@ function BalancesTab() {
                 title: t('Received (Cr)'),
                 textAlign: 'right',
                 render: (r) =>
-                  toNumber(r.credit) ? <Money value={r.credit} prefix={false} size="sm" /> : '',
+                  toNumber(r.credit) ? (
+                    <Money value={r.credit} prefix={false} size="sm" c="green.8" />
+                  ) : (
+                    ''
+                  ),
               },
               {
                 accessor: 'closing_balance',
@@ -378,7 +413,11 @@ function DayBookTab() {
               sortable: true,
               textAlign: 'right',
               render: (e) =>
-                toNumber(e.credit) ? <Money value={e.credit} prefix={false} size="sm" /> : '',
+                toNumber(e.credit) ? (
+                  <Money value={e.credit} prefix={false} size="sm" c="green.8" />
+                ) : (
+                  ''
+                ),
             },
           ]}
         />

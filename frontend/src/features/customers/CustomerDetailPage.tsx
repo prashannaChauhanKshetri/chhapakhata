@@ -3,8 +3,10 @@ import {
   Badge,
   Button,
   Card,
+  ActionIcon,
   Grid,
   Group,
+  Menu,
   NumberInput,
   SimpleGrid,
   Stack,
@@ -17,13 +19,16 @@ import { modals } from '@mantine/modals';
 import {
   IconAdjustments,
   IconCalendarStats,
+  IconDots,
   IconFileInvoice,
   IconFileSpreadsheet,
+  IconGitMerge,
   IconListDetails,
   IconPencil,
   IconPlus,
   IconPrinter,
   IconReceipt2,
+  IconTrash,
 } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DataTable } from '@/components/DataTable';
@@ -37,6 +42,7 @@ import { apiGet, withQuery } from '@/api/http';
 import type { Customer, OrderList, Paginated, Statement, StatementEntry } from '@/api/types';
 import { useAuth } from '@/auth/AuthContext';
 import { Balance } from '@/components/Balance';
+import { DualDate } from '@/components/DualDate';
 import { KeyValue } from '@/components/KeyValue';
 import { Money } from '@/components/Money';
 import { PageHeader } from '@/components/PageHeader';
@@ -57,6 +63,8 @@ import { ORDER_STATUS } from '@/lib/status';
 import { openMakeBill } from '../billing/MakeBillForm';
 import { openReceivePayment } from '../billing/ReceivePaymentForm';
 import { openCustomerModal } from './CustomerForm';
+import { openDeleteCustomer, openMergeCustomer } from './MergeCustomers';
+import { LastRatesCard, WorkForThemCard } from './CustomerWork';
 import { openOpeningBalance } from './OpeningBalanceForm';
 
 function AdjustBalanceForm({ customer, onDone }: { customer: Customer; onDone: () => void }) {
@@ -379,7 +387,9 @@ function StatementPanel({ customerId }: { customerId: number }) {
             textAlign: 'right',
             render: (r) =>
               r.kind !== 'opening' && toNumber(r.credit) ? (
-                <span className="num">{formatAmount(r.credit)}</span>
+                <Text span size="sm" className="num" c="green.8">
+                  {formatAmount(r.credit)}
+                </Text>
               ) : (
                 ''
               ),
@@ -438,6 +448,7 @@ export default function CustomerDetailPage() {
     queryKey: ['customer', customerId],
     queryFn: () => apiGet<Customer>(`/api/v1/customers/${customerId}/`),
   });
+  const [ordersPage, setOrdersPage] = useState(1);
   const { data: orders, isFetching: ordersLoading } = useQuery({
     queryKey: ['orders', { customer: customerId }],
     queryFn: () =>
@@ -453,6 +464,11 @@ export default function CustomerDetailPage() {
     (o) => !o.invoice_no && o.source !== 'import' && !['quotation', 'cancelled'].includes(o.status),
   );
 
+  // After a merge the page follows the customer that was kept.
+  const toKept = (keptId: number) => {
+    if (keptId !== customer.id) navigate(`/customers/${keptId}`, { replace: true });
+  };
+
   const adjust = () => {
     const modalId = modals.open({
       title: t('Adjust balance'),
@@ -465,6 +481,7 @@ export default function CustomerDetailPage() {
       <PageHeader
         back={{ to: '/customers', label: t('Customers') }}
         title={customer.name}
+        description={t('Customer since {{date}} BS', { date: customer.created_at_bs })}
         badge={
           <Group gap={6}>
             <Badge color="slate">{customer.customer_type_label}</Badge>
@@ -529,12 +546,40 @@ export default function CustomerDetailPage() {
             )}
             {can(Perm.ORDERS_MANAGE) && customer.is_active && (
               <Button
-                variant="light"
                 leftSection={<IconPlus size={16} />}
                 onClick={() => navigate(`/orders/new?customer=${customer.id}`)}
               >
                 {t('New order')}
               </Button>
+            )}
+            {can(Perm.LEDGER_MANAGE) && (
+              <Menu position="bottom-end" withinPortal>
+                <Menu.Target>
+                  <ActionIcon variant="default" size={36} aria-label={t('More')}>
+                    <IconDots size={18} />
+                  </ActionIcon>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  <Menu.Item
+                    leftSection={<IconGitMerge size={16} />}
+                    onClick={() => openMergeCustomer(customer, toKept)}
+                  >
+                    {t('Merge with a duplicate')}
+                  </Menu.Item>
+                  <Menu.Item
+                    color="red"
+                    leftSection={<IconTrash size={16} />}
+                    onClick={() =>
+                      openDeleteCustomer(customer, {
+                        onDeleted: () => navigate('/customers', { replace: true }),
+                        onMerged: toKept,
+                      })
+                    }
+                  >
+                    {t('Delete customer')}
+                  </Menu.Item>
+                </Menu.Dropdown>
+              </Menu>
             )}
           </>
         }
@@ -574,11 +619,12 @@ export default function CustomerDetailPage() {
                   },
                   { label: t('Address'), value: customer.address || '—' },
                   { label: t('PAN / VAT'), value: customer.pan_no || '—' },
-                  { label: t('Customer since'), value: `${customer.created_at_bs} BS` },
                   { label: t('Notes'), value: customer.notes, hidden: !customer.notes },
                 ]}
               />
             </Card>
+            {can(Perm.ORDERS_VIEW) && <WorkForThemCard customerId={customer.id} />}
+            {can(Perm.ORDERS_VIEW) && <LastRatesCard customerId={customer.id} />}
           </Stack>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 8 }}>
@@ -595,7 +641,11 @@ export default function CustomerDetailPage() {
                   borderRadius="md"
                   highlightOnHover
                   fetching={ordersLoading && !orders}
-                  records={orders?.results ?? []}
+                  records={(orders?.results ?? []).slice((ordersPage - 1) * 10, ordersPage * 10)}
+                  totalRecords={orders?.results.length ?? 0}
+                  recordsPerPage={10}
+                  page={ordersPage}
+                  onPageChange={setOrdersPage}
                   noRecordsText={t('No orders yet')}
                   onRowClick={({ record }) => navigate(`/orders/${record.id}`)}
                   columns={[
@@ -603,21 +653,29 @@ export default function CustomerDetailPage() {
                       accessor: 'order_no',
                       title: t('Order'),
                       render: (o) => (
-                        <Anchor
-                          component={Link}
-                          to={`/orders/${o.id}`}
-                          size="sm"
-                          fw={500}
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {o.order_no}
-                        </Anchor>
+                        <div>
+                          <Anchor
+                            component={Link}
+                            to={`/orders/${o.id}`}
+                            size="sm"
+                            fw={500}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {o.order_no}
+                          </Anchor>
+                          <Text size="xs" c="dimmed">
+                            {o.invoice_no ??
+                              (o.status === 'quotation'
+                                ? t('Quotation')
+                                : t('{{count}} items', { count: o.items_count }))}
+                          </Text>
+                        </div>
                       ),
                     },
                     {
                       accessor: 'order_date',
                       title: t('Date'),
-                      render: (o) => `${o.order_date_bs} BS`,
+                      render: (o) => <DualDate ad={o.order_date} bs={o.order_date_bs} />,
                     },
                     {
                       accessor: 'status',
@@ -640,6 +698,17 @@ export default function CustomerDetailPage() {
                     },
                   ]}
                 />
+                {orders && orders.count > orders.results.length && (
+                  <Text size="xs" c="dimmed" mt="xs">
+                    {t(
+                      'The latest {{shown}} of {{count}} orders. All of them are on the Orders page.',
+                      {
+                        shown: orders.results.length,
+                        count: orders.count,
+                      },
+                    )}
+                  </Text>
+                )}
               </Tabs.Panel>
               <Tabs.Panel value="statement">
                 <StatementPanel customerId={customer.id} />

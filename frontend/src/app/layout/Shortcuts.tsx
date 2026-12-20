@@ -10,6 +10,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 const MOD = isMac ? '⌘' : 'Ctrl';
 
 const SHORTCUTS: { keys: string[]; action: string }[] = [
+  { keys: [MOD, 'K'], action: 'Search orders, customers and bills' },
   { keys: ['/'], action: 'Jump to the search box on this page' },
   { keys: ['N'], action: 'Start a new order' },
   { keys: [MOD, 'S'], action: 'Save the order (on the order screen)' },

@@ -1,12 +1,16 @@
 import { Badge, Button, Menu, Progress, SimpleGrid, Stack, Text } from '@mantine/core';
 import {
   IconAdjustments,
+  IconAlertTriangle,
+  IconBuildingWarehouse,
   IconChevronDown,
   IconPencil,
   IconPlus,
   IconRecycle,
+  IconStack2,
   IconTool,
 } from '@tabler/icons-react';
+import { useMediaQuery } from '@mantine/hooks';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DataTable } from '@/components/DataTable';
 import { useState } from 'react';
@@ -27,9 +31,11 @@ import { formatDateTime, formatQty, toNumber } from '@/lib/format';
 import { Perm } from '@/lib/permissions';
 
 import { openOpeningStock, openStockAction, openStockItemModal } from './StockForms';
+import { StockLevelCard } from './StockLevelCard';
 
 export default function StockItemPage() {
   const { t } = useTranslation();
+  const wide = useMediaQuery('(min-width: 48em)');
   const { id } = useParams();
   const itemId = Number(id);
   const { can } = useAuth();
@@ -151,10 +157,14 @@ export default function StockItemPage() {
           <StatCard
             label={t('On hand')}
             value={`${formatQty(item.on_hand)} ${item.unit_label}`}
+            icon={<IconBuildingWarehouse size={18} />}
+            accent="orange"
             tone={item.is_low ? 'danger' : 'default'}
           />
           <StatCard
             label={t('Low-stock level')}
+            icon={<IconAlertTriangle size={18} />}
+            accent="amber"
             value={
               toNumber(item.low_stock_level)
                 ? `${formatQty(item.low_stock_level)} ${item.unit_label}`
@@ -164,11 +174,15 @@ export default function StockItemPage() {
           {item.is_roll_media && (
             <StatCard
               label={t('Rolls in use')}
+              icon={<IconStack2 size={18} />}
+              accent="slate"
               value={activeRolls.length}
               hint={t('{{n}} finished', { n: rollList.length - activeRolls.length })}
             />
           )}
         </SimpleGrid>
+
+        {wide && <StockLevelCard item={item} />}
 
         {item.is_roll_media && (
           <SectionCard title={t('Rolls')} flush>
@@ -203,7 +217,7 @@ export default function StockItemPage() {
                       </Text>
                       <Progress
                         value={100 - toNumber(r.used_percent)}
-                        color="slate.5"
+                        color="orange.6"
                         size="sm"
                         radius="xl"
                         aria-hidden
@@ -273,6 +287,9 @@ export default function StockItemPage() {
                     <Text size="xs" c="dimmed" lineClamp={1}>
                       {[
                         m.roll_code,
+                        m.order_no
+                          ? `Order ${m.order_no}${m.order_item_line_no ? ` · item ${m.order_item_line_no}` : ''}`
+                          : null,
                         m.job_no && !m.reason.includes(m.job_no) ? m.job_no : null,
                         m.reason,
                       ]

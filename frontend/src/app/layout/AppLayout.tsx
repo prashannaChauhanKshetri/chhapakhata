@@ -4,7 +4,7 @@ import {
   Avatar,
   Box,
   Burger,
-  Button,
+  CloseButton,
   Group,
   Menu,
   ScrollArea,
@@ -29,7 +29,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import { apiGet } from '@/api/http';
-import type { DateConversion, ShopSettings } from '@/api/types';
+import type { DateConversion, NavCounts, ShopSettings } from '@/api/types';
 import { useAuth } from '@/auth/AuthContext';
 import { ChangePasswordForm } from '@/auth/ChangePasswordForm';
 import { Logo } from '@/components/Logo';
@@ -41,8 +41,10 @@ import { Perm } from '@/lib/permissions';
 import { useConnection } from '../offline';
 import { useInstall } from '../pwa';
 import classes from './AppLayout.module.css';
+import { AttentionBell } from './AttentionBell';
+import { GlobalSearch } from './GlobalSearch';
 import { openShortcuts, useAppShortcuts } from './Shortcuts';
-import { NAV } from './nav';
+import { NAV, NAV_FOOTER, type NavItem } from './nav';
 
 export function AppLayout() {
   const { t } = useTranslation();
@@ -64,6 +66,46 @@ export function AppLayout() {
     staleTime: 5 * 60_000,
   });
 
+  const { data: counts } = useQuery({
+    queryKey: ['nav-counts'],
+    queryFn: () => apiGet<NavCounts>('/api/v1/nav-counts/'),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+
+  const allowed = (item: NavItem) =>
+    (item.perms.length === 0 || canAny(...item.perms)) &&
+    // The shop can switch production tracking off (Settings → Shop).
+    (item.to !== '/production' || shop?.track_production !== false);
+
+  const navLink = (item: NavItem) => {
+    const count = item.count ? (counts?.[item.count] ?? 0) : 0;
+    return (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        end={item.end}
+        onClick={close}
+        className={({ isActive }) => `${classes.link} ${isActive ? classes.linkActive : ''}`}
+      >
+        <item.icon size={18} stroke={1.7} />
+        <span className={classes.linkLabel}>{t(item.label)}</span>
+        {count > 0 && (
+          <span
+            className={classes.count}
+            aria-label={
+              item.count === 'low_stock'
+                ? t('{{count}} items low', { count })
+                : t('{{count}} open', { count })
+            }
+          >
+            {count}
+          </span>
+        )}
+      </NavLink>
+    );
+  };
+
   const initials = (user?.full_name || user?.username || '?')
     .split(' ')
     .map((p) => p[0])
@@ -83,13 +125,14 @@ export function AppLayout() {
     // use links, navigation and permissions like any page.
     <ModalsProvider labels={{ confirm: t('Confirm'), cancel: t('Cancel') }}>
       <AppShell
-        header={{ height: 56 }}
-        navbar={{ width: 240, breakpoint: 'md', collapsed: { mobile: !opened } }}
+        layout="alt"
+        header={{ height: 64 }}
+        navbar={{ width: 248, breakpoint: 'md', collapsed: { mobile: !opened } }}
         padding={0}
       >
         <AppShell.Header className={classes.header}>
-          <Group h="100%" px="md" justify="space-between" wrap="nowrap">
-            <Group gap="sm" wrap="nowrap" miw={0}>
+          <Group h="100%" px="md" justify="space-between" wrap="nowrap" gap="md">
+            <Group gap="md" wrap="nowrap" miw={0} style={{ flex: 1 }}>
               <Burger
                 opened={opened}
                 onClick={toggle}
@@ -97,46 +140,37 @@ export function AppLayout() {
                 size="sm"
                 aria-label={t('Menu')}
               />
-              <Text fw={600} size="sm" lineClamp={1}>
-                {shop?.name ?? 'ChhapaKhata'}
-              </Text>
-              {today && (
-                <Text size="sm" c="dimmed" visibleFrom="sm" lineClamp={1}>
-                  {today.bs_long} · {formatDate(today.ad)}
+              <Box miw={0} className={classes.shopName}>
+                <Text fw={600} size="sm" lineClamp={1}>
+                  {shop?.name ?? 'ChhapaKhata'}
                 </Text>
-              )}
+                <Text size="xs" c="dimmed" lineClamp={1} visibleFrom="sm">
+                  {shop?.address || (today ? `${today.bs_long} · ${formatDate(today.ad)}` : '')}
+                </Text>
+              </Box>
+              <GlobalSearch />
             </Group>
             <Group gap="xs" wrap="nowrap">
               {can(Perm.ORDERS_MANAGE) && (
-                <>
-                  <Button
-                    component={Link}
-                    to="/orders/new"
-                    leftSection={<IconPlus size={16} stroke={2.25} />}
-                    visibleFrom="xs"
-                    fw={600}
-                  >
-                    {t('New order')}
-                  </Button>
-                  <ActionIcon
-                    component={Link}
-                    to="/orders/new"
-                    variant="filled"
-                    color="orange"
-                    size={36}
-                    radius="md"
-                    hiddenFrom="xs"
-                    aria-label={t('New order')}
-                  >
-                    <IconPlus size={20} stroke={2.25} />
-                  </ActionIcon>
-                </>
+                <ActionIcon
+                  component={Link}
+                  to="/orders/new"
+                  variant="filled"
+                  color="orange"
+                  size={36}
+                  radius="md"
+                  hiddenFrom="sm"
+                  aria-label={t('New order')}
+                >
+                  <IconPlus size={20} stroke={2.25} />
+                </ActionIcon>
               )}
+              <AttentionBell counts={counts} />
               <Menu position="bottom-end" width={240} shadow="md" closeOnItemClick>
                 <Menu.Target>
                   <UnstyledButton className={classes.userButton} aria-label={t('Account menu')}>
                     <Group gap={8} wrap="nowrap">
-                      <Avatar size={30} radius="xl" color="slate" variant="filled">
+                      <Avatar size={32} radius="xl" color="orange" variant="light">
                         {initials}
                       </Avatar>
                       <Box visibleFrom="sm" maw={140}>
@@ -191,49 +225,36 @@ export function AppLayout() {
         </AppShell.Header>
 
         <AppShell.Navbar className={classes.navbar}>
-          <AppShell.Section px="md" pt="md" pb="sm">
+          <AppShell.Section px="md" className={classes.brandRow}>
             <Link to="/" className={classes.brand} aria-label={t('ChhapaKhata home')}>
-              <Logo size={30} onDark />
+              <Logo size={30} />
             </Link>
+            {/* On phones the open menu covers the top bar, so it closes from here. */}
+            <CloseButton hiddenFrom="md" onClick={toggle} aria-label={t('Close menu')} />
           </AppShell.Section>
           <AppShell.Section grow component={ScrollArea} px="sm">
-            <Stack gap="md" pb="md">
+            <Stack gap={8} pb="sm">
               {NAV.map((section, index) => {
-                const items = section.items.filter(
-                  (item) =>
-                    (item.perms.length === 0 || canAny(...item.perms)) &&
-                    // The shop can switch production tracking off (Settings → Shop).
-                    (item.to !== '/production' || shop?.track_production !== false),
-                );
+                const items = section.items.filter(allowed);
                 if (items.length === 0) return null;
                 return (
                   <Stack key={section.label ?? index} gap={2}>
                     {section.label && (
                       <Text className={classes.sectionLabel}>{t(section.label)}</Text>
                     )}
-                    {items.map((item) => (
-                      <NavLink
-                        key={item.to}
-                        to={item.to}
-                        end={item.end}
-                        onClick={close}
-                        className={({ isActive }) =>
-                          `${classes.link} ${isActive ? classes.linkActive : ''}`
-                        }
-                      >
-                        <item.icon size={18} stroke={1.7} />
-                        <span>{t(item.label)}</span>
-                      </NavLink>
-                    ))}
+                    {items.map(navLink)}
                   </Stack>
                 );
               })}
             </Stack>
           </AppShell.Section>
-          <AppShell.Section p="md" className={classes.navFooter}>
-            <Text size="xs" c="slate.4">
-              {today ? `${t('Fiscal year')} ${today.fiscal_year}` : ''}
-            </Text>
+          <AppShell.Section px="sm" pt={6} className={classes.navFooter}>
+            <Stack gap={2}>{NAV_FOOTER.filter(allowed).map(navLink)}</Stack>
+            {today && (
+              <Text size="xs" c="dimmed" px="sm" pt={6}>
+                {t('Fiscal year')} {today.fiscal_year}
+              </Text>
+            )}
           </AppShell.Section>
         </AppShell.Navbar>
 

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import uuid
 from decimal import Decimal
+from pathlib import Path
 
 from django.conf import settings
 from django.core.validators import MinValueValidator
@@ -10,6 +12,7 @@ from django.db import models
 
 from apps.core.models import TimeStampedModel
 from apps.core.money import fmt_qty
+from apps.core.storage import private_storage
 from apps.tenancy.models import BusinessOwned
 
 QTY = {"max_digits": 12, "decimal_places": 2}
@@ -27,6 +30,7 @@ class StockKind(models.TextChoices):
 class StockUnit(models.TextChoices):
     SQFT = "sqft", "sq ft"
     LITRE = "litre", "litre"
+    KILOGRAM = "kg", "kg"
     BOX = "box", "box"
     RUNNING_FT = "rft", "running ft"
     PIECE = "pcs", "piece"
@@ -124,12 +128,28 @@ class Supplier(BusinessOwned, TimeStampedModel):
         return self.name
 
 
+class PurchaseStatus(models.TextChoices):
+    PENDING = "pending", "Needs item details"
+    ITEMIZED = "itemized", "Itemized"
+
+
+def purchase_bill_path(instance: Purchase, filename: str) -> str:
+    suffix = Path(filename).suffix.lower()
+    return f"purchase-bills/{instance.business_id}/{uuid.uuid4().hex}{suffix}"
+
+
 class Purchase(BusinessOwned, TimeStampedModel):
     purchase_no = models.CharField(max_length=30)
     supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="purchases")
     purchase_date = models.DateField(db_index=True)
     bill_no = models.CharField("Supplier bill no.", max_length=40, blank=True)
+    bill_image = models.ImageField(
+        upload_to=purchase_bill_path, storage=private_storage, blank=True
+    )
     notes = models.CharField(max_length=255, blank=True)
+    status = models.CharField(
+        max_length=10, choices=PurchaseStatus.choices, default=PurchaseStatus.ITEMIZED
+    )
     total_amount = models.DecimalField(**QTY, default=Decimal("0"))
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
@@ -144,6 +164,12 @@ class Purchase(BusinessOwned, TimeStampedModel):
     def __str__(self) -> str:
         return self.purchase_no
 
+    @property
+    def active_lines(self):
+        if hasattr(self, "active_purchase_lines"):
+            return self.active_purchase_lines
+        return self.lines.filter(is_reversed=False)
+
 
 class PurchaseLine(BusinessOwned):
     purchase = models.ForeignKey(Purchase, on_delete=models.CASCADE, related_name="lines")
@@ -154,6 +180,7 @@ class PurchaseLine(BusinessOwned):
     roll_count = models.PositiveSmallIntegerField(null=True, blank=True)
     roll_width_ft = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     roll_length_ft = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    is_reversed = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["purchase", "id"]
@@ -192,10 +219,18 @@ class StockMovement(BusinessOwned):
         on_delete=models.PROTECT,
         related_name="stock_movements",
     )
+    order_item = models.ForeignKey(
+        "orders.OrderItem",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="stock_movements",
+    )
     purchase_line = models.ForeignKey(
         PurchaseLine, null=True, blank=True, on_delete=models.PROTECT, related_name="movements"
     )
     reason = models.CharField(max_length=255, blank=True)
+    automatic_order = models.BooleanField(default=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
     )

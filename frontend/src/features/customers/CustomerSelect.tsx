@@ -17,21 +17,36 @@ interface CustomerSelectProps {
   error?: React.ReactNode;
   disabled?: boolean;
   label?: string;
+  /** Offer "add a new customer" (default true). */
+  allowNew?: boolean;
+  /** Only customers that are turned on (default true). */
+  activeOnly?: boolean;
+  /** Leave this customer out of the list. */
+  exclude?: number;
 }
 
 const NEW = '__new__';
 
 /** Search customers by name, phone or PAN; add a new one without leaving the form. */
-export function CustomerSelect({ value, onChange, error, disabled, label }: CustomerSelectProps) {
+export function CustomerSelect({
+  value,
+  onChange,
+  error,
+  disabled,
+  label,
+  allowNew = true,
+  activeOnly = true,
+  exclude,
+}: CustomerSelectProps) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const [debounced] = useDebouncedValue(search, 250);
   const { data, isFetching } = useQuery({
-    queryKey: ['customers', 'picker', debounced],
+    queryKey: ['customers', 'picker', debounced, activeOnly],
     queryFn: () =>
       apiGet<Paginated<Customer>>('/api/v1/customers/', {
         search: debounced,
-        is_active: 'true',
+        is_active: activeOnly ? 'true' : undefined,
         page_size: 20,
       }),
     enabled: !disabled,
@@ -39,16 +54,17 @@ export function CustomerSelect({ value, onChange, error, disabled, label }: Cust
   });
 
   const options = useMemo(() => {
-    const list = data?.results ?? [];
+    const list = (data?.results ?? []).filter((c) => c.id !== exclude);
     const all = value && !list.some((c) => c.id === value.id) ? [value, ...list] : list;
     return all;
-  }, [data, value]);
+  }, [data, value, exclude]);
 
   const label_ = (c: Customer) => (c.phone ? `${c.name} · ${c.phone}` : c.name);
 
   // Offer to add the typed name whenever it doesn't exactly match an existing customer.
   const typed = search.trim();
   const showAdd =
+    allowNew &&
     !disabled &&
     typed.length >= 2 &&
     !isFetching &&
@@ -116,7 +132,7 @@ export function CustomerSelect({ value, onChange, error, disabled, label }: Cust
           );
         }}
       />
-      {!disabled && (
+      {allowNew && !disabled && (
         <Tooltip label={t('New customer')}>
           <ActionIcon
             variant="default"

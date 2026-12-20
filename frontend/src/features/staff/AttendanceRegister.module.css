@@ -171,3 +171,10 @@ thead .name {
     padding: 6px 8px !important;
   }
 }
+
+/* Month totals at the end of the legend row. */
+.summary {
+  margin-left: auto;
+  color: var(--ck-text);
+  font-weight: 500;
+}

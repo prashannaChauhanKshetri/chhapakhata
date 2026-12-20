@@ -146,15 +146,23 @@ Leaving the page with unsaved changes asks you to confirm first.
 ### 4.2 Quotations
 
 - Open the quotation → **⋮** → **Print quotation** (A4, with validity and terms).
-- When the customer agrees, open it and click **Confirm order**. Each item becomes a job on the production board.
+- When the customer agrees, open it and click **Confirm order**. If **Track production** is on, each item becomes a job on the production board; if it is off, continue from the order and its bill.
 
-### 4.3 Finding orders
+### 4.3 Material tracking
+
+The owner chooses **Automatic** or **Manual** in **Settings → Shop → Material tracking**:
+
+- **Automatic:** set raw-material recipes on each media type. Confirming an order deducts the configured quantities and roll media together. If any quantity cannot be calculated or required stock is short, none of the materials are deducted; open **Order Details** to review the requirements.
+- **Manual:** open a confirmed order and choose **Record materials**. Select the order item, stock item, quantity and roll when needed. Fractional quantities are allowed to two decimal places.
+- Cancelling an order restores only its automatic deductions; manual usage remains in the stock ledger.
+
+### 4.4 Finding orders
 
 **Orders** lists everything, newest first. Use the tabs (All, Open, Quotations, Ready, Unpaid, Delivered, Cancelled) and the search box (order no., customer, phone or description). Press **/** to jump to search.
 
 Each order shows its **progress bar** (how far the jobs have moved) and what is still due.
 
-### 4.4 Advance payment
+### 4.5 Advance payment
 
 On the order, click **Receive payment**, enter the amount and choose the mode:
 
@@ -167,11 +175,11 @@ On the order, click **Receive payment**, enter the amount and choose the mode:
 
 Print the **receipt** (3-inch roll or A5) from the confirmation.
 
-### 4.5 Approving the design
+### 4.6 Approving the design
 
 On **Production**, when the customer approves the proof, click **Ready for print** on the job card. Operators can start printing only after this.
 
-### 4.6 Delivery and the bill
+### 4.7 Delivery and the bill
 
 When the order shows **Ready for collection**, open it and click **Deliver**:
 
@@ -179,7 +187,7 @@ When the order shows **Ready for collection**, open it and click **Deliver**:
 2. Choose how the customer is paying now, or **Credit (udhar)** to add the balance to their account.
 3. Click **Mark delivered**, then print the invoice: **3-inch**, **A5** or **A4**.
 
-### 4.7 Bills (Invoices)
+### 4.8 Bills (Invoices)
 
 - All bills are under **Invoices**. Printing a bill again marks it **"Copy of original"** with the copy number.
 - A wrong bill is never deleted. The **owner cancels it** with a reason; it stays on record, marked cancelled, and the customer's account is corrected.
@@ -217,7 +225,20 @@ You can also enter it when adding a customer ("Balance from last year"), or impo
 
 For something that happened **this year** and is not a bill or payment, such as a write-off or a missed charge: customer → **Adjust balance**. A positive amount increases what they owe; a negative one reduces it. A reason is required.
 
-### 5.4 All customers at once: Ledger
+### 5.4 Customers added twice: merge (owner)
+
+When the same customer was entered more than once, merge the records into one.
+
+- **Customers → Find duplicates** lists every name that appears more than once. Tick the record to keep (the one with the most orders is ticked first) and press **Merge into the ticked one**. Check the phone and address first: two different people can share a name.
+- Or, on a customer's page, **⋯ → Merge with a duplicate**: pick the other record and choose which one to keep.
+
+Every order, bill, payment and the balance move onto the record you keep; a phone, address or PAN it is missing is copied over. The other record is then removed. Bills already printed keep the name they were printed with. A merge cannot be undone; it is listed under **Settings → Activity**.
+
+### 5.5 Deleting a customer (owner)
+
+Customer → **⋯ → Delete customer**. Only a customer with no orders, bills or payments can be deleted (for example one added by mistake). A customer with bills or payments must stay on record: merge it into the right customer, or **Edit** and turn it off so it no longer shows when taking orders.
+
+### 5.6 All customers at once: Ledger
 
 - **Customer balances:** every customer's opening, billed, received and closing balance for a period, with totals. Sort by any column; search by name or phone; show only those with dues or advances. **Print** or **Excel** lists everyone.
 - **Day book:** every ledger entry in date order.
@@ -257,6 +278,7 @@ For something that happened **this year** and is not a bill or payment, such as 
 
 - Every stock item with what is **on hand**. Items below their **low-stock level** are highlighted, and also appear on the dashboard.
 - **Roll media** (flex, vinyl) is tracked **roll by roll**: width, length, sq ft left and status.
+- Other stock items can use fractional quantities in units such as litres, kg, boxes, pieces or running feet.
 - Open an item → **Record**:
   - **Usage:** ink, eyelets or frame material used.
   - **Wastage:** misprints and offcuts, with a reason.
@@ -271,6 +293,8 @@ For something that happened **this year** and is not a bill or payment, such as 
 1. Choose the supplier (or add one) and the bill date and number.
 2. Add each item with its quantity and amount. For rolls, give the number of rolls and each roll's width and length; the rolls are created for you.
 3. Save. Stock goes up immediately, and the purchase is kept in the list.
+4. To save the bill photo first, choose **Save bill photo only; add item details later**. The purchase stays pending and does not change stock. Edit it from the Purchases list to add its items later.
+5. Edit a purchase from the list to correct its details or item lines. Stock corrections are recorded; a reduction that would make stock negative is blocked, and used or adjusted rolls cannot be changed from the purchase.
 
 ---
 

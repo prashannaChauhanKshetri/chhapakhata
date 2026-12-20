@@ -25,6 +25,7 @@ from .models import (
     MovementType,
     Purchase,
     PurchaseLine,
+    PurchaseStatus,
     Roll,
     RollStatus,
     StockItem,
@@ -61,8 +62,10 @@ def _post(
     user: Any,
     roll: Roll | None = None,
     job: Any = None,
+    order_item: Any = None,
     purchase_line: PurchaseLine | None = None,
     reason: str = "",
+    automatic_order: bool = False,
 ) -> StockMovement:
     """Apply a signed quantity to an item (and roll) and append the ledger row.
 
@@ -88,8 +91,10 @@ def _post(
         balance_after=item.on_hand,
         roll_balance_after=roll.remaining_sqft if roll is not None else None,
         job=job,
+        order_item=order_item,
         purchase_line=purchase_line,
         reason=reason[:255],
+        automatic_order=automatic_order,
         created_by=user,
     )
 
@@ -129,14 +134,13 @@ def receive_purchase(
     Each line: ``stock_item``, ``amount`` and either ``quantity`` (non-roll items)
     or ``roll_count``, ``roll_width_ft``, ``roll_length_ft`` (roll media).
     """
-    if not lines:
-        raise BusinessError({"lines": ["Add at least one item."]})
     purchase = Purchase.objects.create(
         purchase_no=next_number(DocType.PURCHASE, purchase_date).number,
         supplier=supplier,
         purchase_date=purchase_date,
         bill_no=bill_no,
         notes=notes,
+        status=PurchaseStatus.ITEMIZED if lines else PurchaseStatus.PENDING,
         created_by=user,
     )
     total = ZERO
@@ -209,6 +213,244 @@ def receive_purchase(
 
 
 @transaction.atomic
+def update_purchase(
+    *,
+    user: Any,
+    purchase: Purchase,
+    supplier: Supplier,
+    purchase_date: dt.date,
+    lines: list[dict[str, Any]],
+    bill_no: str = "",
+    notes: str = "",
+    request: Any = None,
+) -> Purchase:
+    """Edit a purchase while correcting stock through the append-only ledger."""
+    purchase = Purchase.objects.select_for_update().get(pk=purchase.pk)
+    old_lines = list(
+        purchase.lines.filter(is_reversed=False).select_related("stock_item").order_by("id")
+    )
+
+    prepared = []
+    for index, data in enumerate(lines):
+        item = data["stock_item"]
+        amount = q2(data.get("amount") or 0)
+        if amount < 0:
+            raise BusinessError({f"lines.{index}.amount": ["Amount cannot be negative."]})
+        if item.is_roll_media:
+            count = int(data.get("roll_count") or 0)
+            width = to_decimal(data.get("roll_width_ft"))
+            length = to_decimal(data.get("roll_length_ft"))
+            if count < 1 or width <= 0 or length <= 0:
+                raise BusinessError(
+                    {
+                        f"lines.{index}.roll_count": [
+                            "Enter the number of rolls, roll width and roll length."
+                        ]
+                    }
+                )
+            quantity = q2(count * width * length)
+        else:
+            count, width, length = None, None, None
+            quantity = q2(data.get("quantity") or 0)
+            if quantity <= 0:
+                raise BusinessError({f"lines.{index}.quantity": ["Quantity must be above zero."]})
+        prepared.append(
+            {
+                "stock_item": item,
+                "quantity": quantity,
+                "amount": amount,
+                "rate": (amount / quantity).quantize(Decimal("0.0001")),
+                "roll_count": count,
+                "roll_width_ft": width,
+                "roll_length_ft": length,
+            }
+        )
+
+    def line_key(item_id, quantity, count, width, length):
+        return (item_id, quantity, count, width, length)
+
+    old_by_key: dict[tuple, list[PurchaseLine]] = {}
+    for line in old_lines:
+        key = line_key(
+            line.stock_item_id,
+            line.quantity,
+            line.roll_count,
+            line.roll_width_ft,
+            line.roll_length_ft,
+        )
+        old_by_key.setdefault(key, []).append(line)
+
+    reused: list[PurchaseLine] = []
+    new_data = []
+    for data in prepared:
+        key = line_key(
+            data["stock_item"].pk,
+            data["quantity"],
+            data["roll_count"],
+            data["roll_width_ft"],
+            data["roll_length_ft"],
+        )
+        candidates = old_by_key.get(key, [])
+        if candidates:
+            line = candidates.pop(0)
+            line.amount = data["amount"]
+            line.rate = data["rate"]
+            reused.append(line)
+        else:
+            new_data.append(data)
+
+    reused_ids = {line.pk for line in reused}
+    removed_lines = [line for line in old_lines if line.pk not in reused_ids]
+
+    removed_roll_line_ids = [line.pk for line in removed_lines if line.stock_item.is_roll_media]
+    locked_roll_list = list(
+        Roll.objects.select_for_update()
+        .filter(purchase_line_id__in=removed_roll_line_ids)
+        .order_by("pk")
+    )
+    rolls_by_line: dict[int, list[Roll]] = {}
+    for roll in locked_roll_list:
+        if roll.purchase_line_id:
+            rolls_by_line.setdefault(roll.purchase_line_id, []).append(roll)
+
+    item_ids = {line.stock_item_id for line in old_lines}
+    item_ids.update(data["stock_item"].pk for data in prepared)
+    locked_items = {pk: _lock_item(pk) for pk in sorted(item_ids)}
+    for data in prepared:
+        data["stock_item"] = locked_items[data["stock_item"].pk]
+
+    old_rolls: dict[int, list[Roll]] = {}
+    for line in removed_lines:
+        if not line.stock_item.is_roll_media:
+            continue
+        rolls = rolls_by_line.get(line.pk, [])
+        if len(rolls) != line.roll_count or any(
+            roll.remaining_sqft != roll.total_sqft
+            or roll.status != RollStatus.ACTIVE
+            or roll.movements.exclude(movement_type=MovementType.PURCHASE).exists()
+            for roll in rolls
+        ):
+            raise BusinessError(
+                {
+                    "lines": [
+                        f"Rolls from {purchase.purchase_no} have been used or adjusted and "
+                        "cannot be changed."
+                    ]
+                }
+            )
+        old_rolls[line.pk] = rolls
+
+    old_non_roll: dict[int, Decimal] = {}
+    new_non_roll: dict[int, Decimal] = {}
+    for line in removed_lines:
+        if not line.stock_item.is_roll_media:
+            old_non_roll[line.stock_item_id] = (
+                old_non_roll.get(line.stock_item_id, ZERO) + line.quantity
+            )
+    for data in new_data:
+        if not data["stock_item"].is_roll_media:
+            item_id = data["stock_item"].pk
+            new_non_roll[item_id] = new_non_roll.get(item_id, ZERO) + data["quantity"]
+
+    for item_id in old_non_roll.keys() | new_non_roll.keys():
+        delta = q2(new_non_roll.get(item_id, ZERO) - old_non_roll.get(item_id, ZERO))
+        if locked_items[item_id].on_hand + delta < 0:
+            raise BusinessError(
+                {
+                    "lines": [
+                        f"Cannot reduce {locked_items[item_id].name}: some of this stock has "
+                        "already been used. Record a physical count adjustment first."
+                    ]
+                }
+            )
+
+    if reused:
+        PurchaseLine.objects.bulk_update(reused, ["amount", "rate"])
+
+    for line in removed_lines:
+        line.is_reversed = True
+    if removed_lines:
+        PurchaseLine.objects.bulk_update(removed_lines, ["is_reversed"])
+
+    created_lines = [PurchaseLine.objects.create(purchase=purchase, **data) for data in new_data]
+    for line in removed_lines:
+        if not line.stock_item.is_roll_media:
+            continue
+        item = locked_items[line.stock_item_id]
+        for roll in old_rolls[line.pk]:
+            _post(
+                item,
+                movement_type=MovementType.ADJUSTMENT,
+                quantity=-roll.remaining_sqft,
+                user=user,
+                roll=roll,
+                purchase_line=line,
+                reason=f"Correction to {purchase.purchase_no}",
+            )
+
+    for line in created_lines:
+        if not line.stock_item.is_roll_media:
+            continue
+        item = locked_items[line.stock_item_id]
+        for _ in range(line.roll_count or 0):
+            roll = _create_roll(
+                item, RollSpec(line.roll_width_ft, line.roll_length_ft), purchase_line=line
+            )
+            _post(
+                item,
+                movement_type=MovementType.PURCHASE,
+                quantity=roll.total_sqft,
+                user=user,
+                roll=roll,
+                purchase_line=line,
+                reason=f"{purchase.purchase_no} from {supplier.name}",
+            )
+
+    for item_id in old_non_roll.keys() | new_non_roll.keys():
+        delta = q2(new_non_roll.get(item_id, ZERO) - old_non_roll.get(item_id, ZERO))
+        if not delta:
+            continue
+        link_line = next(
+            (line for line in created_lines if line.stock_item_id == item_id),
+            next((line for line in reused if line.stock_item_id == item_id), None),
+        ) or next(line for line in removed_lines if line.stock_item_id == item_id)
+        _post(
+            locked_items[item_id],
+            movement_type=MovementType.ADJUSTMENT,
+            quantity=delta,
+            user=user,
+            purchase_line=link_line,
+            reason=f"Correction to {purchase.purchase_no}",
+        )
+
+    purchase.supplier = supplier
+    purchase.purchase_date = purchase_date
+    purchase.bill_no = bill_no
+    purchase.notes = notes
+    purchase.status = PurchaseStatus.ITEMIZED if prepared else PurchaseStatus.PENDING
+    purchase.total_amount = q2(sum((data["amount"] for data in prepared), ZERO))
+    purchase.save(
+        update_fields=[
+            "supplier",
+            "purchase_date",
+            "bill_no",
+            "notes",
+            "status",
+            "total_amount",
+            "updated_at",
+        ]
+    )
+    log_activity(
+        user,
+        "stock.purchase_updated",
+        purchase,
+        message=f"{len(prepared)} line(s), total {purchase.total_amount}",
+        request=request,
+    )
+    return purchase
+
+
+@transaction.atomic
 def add_opening_stock(
     *,
     user: Any,
@@ -262,6 +504,7 @@ def record_job_consumption(
     used_sqft: Decimal | str,
     wastage_sqft: Decimal | str = ZERO,
     wastage_reason: str = "",
+    automatic_order: bool = False,
     request: Any = None,
 ) -> dict[str, Any]:
     """Deduct the material a printed job used from the chosen roll.
@@ -320,6 +563,7 @@ def record_job_consumption(
             roll=roll_obj,
             job=job,
             reason=f"{job.job_no} ({job.order.order_no})",
+            automatic_order=automatic_order,
         )
     ]
     if wasted:
@@ -345,6 +589,402 @@ def record_job_consumption(
         request=request,
     )
     return {"movements": movements, "warnings": warnings}
+
+
+@transaction.atomic
+def apply_order_material_recipes(
+    *,
+    order: Any,
+    user: Any,
+    request: Any = None,
+) -> list[Any]:
+    """Apply configured stock recipes when an order is confirmed."""
+    from apps.catalog.models import MaterialBasis
+    from apps.core.models import MaterialDeductionMode, ShopSettings
+    from apps.orders.models import (
+        MaterialRequirementStatus,
+        Order,
+        OrderMaterialRequirement,
+    )
+
+    settings = ShopSettings.load()
+    if settings.material_deduction_mode != MaterialDeductionMode.AUTOMATIC:
+        return []
+
+    order = Order.objects.select_for_update().get(pk=order.pk)
+    order_items = list(
+        order.items.select_related("job", "media_type__material", "order")
+        .prefetch_related("media_type__material_recipes__stock_item")
+        .order_by("line_no")
+    )
+    requirements: list[dict[str, Any]] = []
+    roll_requirements: list[dict[str, Any]] = []
+    for order_item in order_items:
+        job = getattr(order_item, "job", None)
+        if order_item.media_type.material_id:
+            roll_item = order_item.media_type.material
+            required_area = q2(order_item.total_sqft)
+            detail = ""
+            if not order_item.has_size:
+                required_area = ZERO
+                detail = "Print dimensions are required to calculate roll material."
+            if required_area > 0 or detail:
+                requirement = {
+                    "order_item": order_item,
+                    "stock_item": roll_item,
+                    "basis": MaterialBasis.SQFT,
+                    "quantity_required": required_area,
+                    "quantity_available": ZERO,
+                    "quantity_recorded": ZERO,
+                    "detail": detail,
+                    "allocations": [],
+                    "job": job,
+                }
+                requirements.append(requirement)
+                roll_requirements.append(requirement)
+
+        for recipe in order_item.media_type.material_recipes.all():
+            if recipe.basis == MaterialBasis.PIECE:
+                factor = order_item.quantity
+            elif recipe.basis == MaterialBasis.SQFT:
+                if not order_item.has_size:
+                    requirement = {
+                        "order_item": order_item,
+                        "stock_item": recipe.stock_item,
+                        "basis": recipe.basis,
+                        "quantity_required": ZERO,
+                        "quantity_available": ZERO,
+                        "quantity_recorded": ZERO,
+                        "detail": "Print dimensions are required to calculate this material.",
+                        "allocations": [],
+                        "job": job,
+                    }
+                    requirements.append(requirement)
+                    continue
+                factor = order_item.total_sqft
+            else:
+                factor = Decimal("1")
+            quantity = q2(recipe.quantity_per_basis * factor)
+            if quantity <= 0:
+                continue
+            requirements.append(
+                {
+                    "order_item": order_item,
+                    "stock_item": recipe.stock_item,
+                    "basis": recipe.basis,
+                    "quantity_required": quantity,
+                    "quantity_available": ZERO,
+                    "quantity_recorded": ZERO,
+                    "detail": "",
+                    "allocations": [],
+                    "job": job,
+                }
+            )
+
+    if not requirements:
+        return []
+
+    stock_ids = {requirement["stock_item"].pk for requirement in requirements}
+    locked_items = {pk: _lock_item(pk) for pk in sorted(stock_ids)}
+    remaining_stock = {pk: max(item.on_hand, ZERO) for pk, item in locked_items.items()}
+    for requirement in requirements:
+        item = requirement["stock_item"]
+        if item.is_roll_media:
+            continue
+        available = min(requirement["quantity_required"], remaining_stock[item.pk])
+        requirement["quantity_available"] = q2(available)
+        remaining_stock[item.pk] = q2(remaining_stock[item.pk] - available)
+
+    roll_ids = {requirement["stock_item"].pk for requirement in roll_requirements}
+    rolls = list(
+        Roll.objects.select_for_update()
+        .filter(stock_item_id__in=roll_ids, status=RollStatus.ACTIVE)
+        .order_by("stock_item_id", "width_ft", "remaining_sqft", "pk")
+    )
+    rolls_by_item: dict[int, list[Roll]] = {}
+    remaining_roll = {}
+    for roll in rolls:
+        rolls_by_item.setdefault(roll.stock_item_id, []).append(roll)
+        remaining_roll[roll.pk] = roll.remaining_sqft
+
+    for requirement in roll_requirements:
+        order_item = requirement["order_item"]
+        if requirement["detail"]:
+            continue
+        roll_item = requirement["stock_item"]
+        piece_area = q2(requirement["quantity_required"] / order_item.quantity)
+        short_side = min(order_item.width, order_item.height)
+        allocated: dict[int, Decimal] = {}
+        available = ZERO
+        for _ in range(order_item.quantity):
+            candidates = [
+                roll
+                for roll in rolls_by_item.get(roll_item.pk, [])
+                if roll.width_ft >= short_side and remaining_roll[roll.pk] >= piece_area
+            ]
+            if not candidates:
+                continue
+            selected = min(
+                candidates,
+                key=lambda roll: (roll.width_ft, remaining_roll[roll.pk], roll.pk),
+            )
+            remaining_roll[selected.pk] = q2(remaining_roll[selected.pk] - piece_area)
+            allocated[selected.pk] = q2(allocated.get(selected.pk, ZERO) + piece_area)
+            available = q2(available + piece_area)
+        requirement["quantity_available"] = available
+        requirement["allocations"] = [
+            (next(roll for roll in rolls if roll.pk == pk), quantity)
+            for pk, quantity in allocated.items()
+        ]
+
+    has_shortage = any(
+        requirement["detail"]
+        or requirement["quantity_available"] < requirement["quantity_required"]
+        for requirement in requirements
+    )
+    status = (
+        MaterialRequirementStatus.PENDING if has_shortage else MaterialRequirementStatus.RECORDED
+    )
+    for requirement in requirements:
+        requirement["status"] = status
+
+    saved_requirements = OrderMaterialRequirement.objects.bulk_create(
+        [
+            OrderMaterialRequirement(
+                business_id=order.business_id,
+                order_item=requirement["order_item"],
+                stock_item=requirement["stock_item"],
+                basis=requirement["basis"],
+                quantity_required=requirement["quantity_required"],
+                quantity_available=requirement["quantity_available"],
+                quantity_recorded=(ZERO if has_shortage else requirement["quantity_required"]),
+                status=status,
+                detail=requirement["detail"],
+            )
+            for requirement in requirements
+        ]
+    )
+
+    if not has_shortage:
+        for requirement in requirements:
+            item = locked_items[requirement["stock_item"].pk]
+            job = requirement["job"]
+            if requirement["allocations"]:
+                for roll, quantity in requirement["allocations"]:
+                    _post(
+                        item,
+                        movement_type=MovementType.CONSUMPTION,
+                        quantity=-quantity,
+                        user=user,
+                        roll=roll,
+                        order_item=requirement["order_item"],
+                        reason=f"{order.order_no} automatic material use",
+                        automatic_order=True,
+                    )
+            elif not item.is_roll_media:
+                _post(
+                    item,
+                    movement_type=MovementType.CONSUMPTION,
+                    quantity=-requirement["quantity_required"],
+                    user=user,
+                    order_item=requirement["order_item"],
+                    reason=f"{order.order_no} automatic material use",
+                    automatic_order=True,
+                )
+            if job is not None:
+                job.material_recorded = True
+                job.save(update_fields=["material_recorded", "updated_at"])
+
+    log_activity(
+        user,
+        "stock.order_materials_pending" if has_shortage else "stock.order_materials_deducted",
+        order,
+        message=(
+            "Automatic material deduction skipped because one or more items were short."
+            if has_shortage
+            else f"{len(requirements)} material requirement(s) deducted."
+        ),
+        request=request,
+    )
+    return saved_requirements
+
+
+@transaction.atomic
+def record_order_materials(
+    *,
+    order: Any,
+    user: Any,
+    lines: list[dict[str, Any]],
+    request: Any = None,
+) -> list[StockMovement]:
+    """Record actual material used on an order from Order Details."""
+    from apps.core.models import MaterialDeductionMode, ShopSettings
+    from apps.orders.models import MaterialRequirementStatus, Order, OrderMaterialRequirement
+
+    if not lines:
+        raise BusinessError({"lines": ["Add at least one material line."]})
+
+    order = Order.objects.select_for_update().get(pk=order.pk)
+    if order.status in {"quotation", "cancelled", "delivered"}:
+        raise BusinessError({"order": ["Materials can only be recorded on an active order."]})
+    automatic_mode = ShopSettings.load().material_deduction_mode == MaterialDeductionMode.AUTOMATIC
+    pending_requirements = {}
+    if automatic_mode:
+        pending_requirements = {
+            (requirement.order_item_id, requirement.stock_item_id): requirement
+            for requirement in OrderMaterialRequirement.objects.filter(
+                order_item__order=order,
+                status=MaterialRequirementStatus.PENDING,
+            )
+        }
+        if not pending_requirements:
+            raise BusinessError(
+                {"order": ["Automatic material recording is available only for pending shortages."]}
+            )
+
+    prepared = []
+    stock_totals: dict[int, Decimal] = {}
+    roll_totals: dict[int, Decimal] = {}
+    for index, data in enumerate(lines):
+        order_item = data["order_item"]
+        stock_item = data["stock_item"]
+        quantity = q2(data["quantity"])
+        if order_item.order_id != order.pk:
+            raise BusinessError({f"lines.{index}.order_item": ["Choose a line from this order."]})
+        if quantity <= 0:
+            raise BusinessError({f"lines.{index}.quantity": ["Quantity must be above zero."]})
+        if automatic_mode and (order_item.pk, stock_item.pk) not in pending_requirements:
+            raise BusinessError(
+                {
+                    f"lines.{index}.stock_item": [
+                        "Automatic mode only allows materials with a pending shortage."
+                    ]
+                }
+            )
+        roll = data.get("roll")
+        if stock_item.is_roll_media:
+            if roll is None or roll.stock_item_id != stock_item.pk:
+                raise BusinessError(
+                    {f"lines.{index}.roll": ["Choose a roll belonging to this stock item."]}
+                )
+            if min(order_item.width, order_item.height) > roll.width_ft:
+                raise BusinessError(
+                    {f"lines.{index}.roll": ["The roll is too narrow for this order line."]}
+                )
+            roll_totals[roll.pk] = q2(roll_totals.get(roll.pk, ZERO) + quantity)
+        elif roll is not None:
+            raise BusinessError(
+                {f"lines.{index}.roll": ["Only roll media can be linked to a roll."]}
+            )
+        else:
+            stock_totals[stock_item.pk] = q2(stock_totals.get(stock_item.pk, ZERO) + quantity)
+        prepared.append((order_item, stock_item.pk, roll.pk if roll else None, quantity))
+
+    locked_items = {
+        pk: _lock_item(pk) for pk in sorted(stock_totals.keys() | {entry[1] for entry in prepared})
+    }
+    locked_rolls = {pk: _lock_roll(pk) for pk in sorted(roll_totals)}
+    for pk, quantity in stock_totals.items():
+        _check_available(locked_items[pk], None, quantity)
+    for pk, quantity in roll_totals.items():
+        roll = locked_rolls[pk]
+        if roll.status != RollStatus.ACTIVE:
+            raise BusinessError({"lines": [f"Roll {roll.code} is marked finished."]})
+        _check_available(locked_items[roll.stock_item_id], roll, quantity)
+
+    movements = []
+    for order_item, stock_id, roll_id, quantity in prepared:
+        job = getattr(order_item, "job", None)
+        stock = locked_items[stock_id]
+        roll = locked_rolls.get(roll_id)
+        movement = _post(
+            stock,
+            movement_type=MovementType.CONSUMPTION,
+            quantity=-quantity,
+            user=user,
+            roll=roll,
+            order_item=order_item,
+            reason=f"{order.order_no} manual material use",
+        )
+        movements.append(movement)
+        requirement = OrderMaterialRequirement.objects.filter(
+            order_item=order_item, stock_item=stock
+        ).first()
+        if requirement:
+            requirement.quantity_recorded = q2(requirement.quantity_recorded + quantity)
+            if requirement.quantity_recorded >= requirement.quantity_required:
+                requirement.status = MaterialRequirementStatus.RECORDED
+            requirement.save(update_fields=["quantity_recorded", "status", "updated_at"])
+        if job is not None:
+            job.material_recorded = True
+            job.save(update_fields=["material_recorded", "updated_at"])
+        log_activity(
+            user,
+            "stock.used",
+            stock,
+            message=f"{quantity} {stock.unit}: {order.order_no} manual material use",
+            request=request,
+        )
+    return movements
+
+
+@transaction.atomic
+def reverse_automatic_order_materials(
+    *,
+    order: Any,
+    user: Any,
+    request: Any = None,
+) -> list[StockMovement]:
+    """Restore only the automatic stock movements when an order is cancelled."""
+    from apps.orders.models import MaterialRequirementStatus, OrderMaterialRequirement
+
+    movements = list(
+        StockMovement.objects.select_related("job", "order_item", "roll")
+        .filter(order_item__order_id=order.pk, automatic_order=True)
+        .order_by("pk")
+    )
+    locked_items = {
+        pk: _lock_item(pk) for pk in sorted({movement.stock_item_id for movement in movements})
+    }
+    locked_rolls = {
+        pk: _lock_roll(pk)
+        for pk in sorted({movement.roll_id for movement in movements if movement.roll_id})
+    }
+    reversed_movements = []
+    for movement in movements:
+        reversed_movements.append(
+            _post(
+                locked_items[movement.stock_item_id],
+                movement_type=MovementType.ADJUSTMENT,
+                quantity=-movement.quantity,
+                user=user,
+                roll=locked_rolls.get(movement.roll_id),
+                order_item=movement.order_item,
+                reason=f"{order.order_no} cancelled: restore automatic material",
+                automatic_order=True,
+            )
+        )
+
+    OrderMaterialRequirement.objects.filter(order_item__order_id=order.pk).update(
+        status=MaterialRequirementStatus.CANCELLED
+    )
+    for job in order.jobs.select_for_update():
+        has_manual_usage = job.stock_movements.filter(
+            automatic_order=False,
+            movement_type__in=[MovementType.CONSUMPTION, MovementType.WASTAGE],
+        ).exists()
+        if job.material_recorded and not has_manual_usage:
+            job.material_recorded = False
+            job.save(update_fields=["material_recorded", "updated_at"])
+    if reversed_movements:
+        log_activity(
+            user,
+            "stock.order_materials_reversed",
+            order,
+            message=f"{len(reversed_movements)} automatic material movement(s) reversed.",
+            request=request,
+        )
+    return reversed_movements
 
 
 def _check_available(item: StockItem, roll: Roll | None, quantity: Decimal) -> None:

@@ -29,9 +29,14 @@ from apps.orders.serializers import CustomerRateSerializer
 from apps.reports.exporters import report_to_xlsx
 from apps.reports.tables import Column, Metric, Report, Table, period_label
 
+from . import services
 from .models import Customer
 from .serializers import (
+    CustomerMergeInputSerializer,
+    CustomerMergeResultSerializer,
     CustomerSerializer,
+    CustomerUsageSerializer,
+    DuplicateGroupSerializer,
     LedgerAdjustmentSerializer,
     OpeningBalanceInputSerializer,
     OpeningBalanceSerializer,
@@ -116,9 +121,14 @@ class CustomerViewSet(
     mixins.RetrieveModelMixin,
     mixins.CreateModelMixin,
     mixins.UpdateModelMixin,
+    mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Customers with their running balance. Customers are deactivated, never deleted."""
+    """Customers with their running balance.
+
+    Only a customer with no orders, bills or payments can be deleted; duplicates
+    are merged, which moves everything onto the customer that is kept.
+    """
 
     serializer_class = CustomerSerializer
     filterset_class = CustomerFilter
@@ -131,6 +141,10 @@ class CustomerViewSet(
         "create": Perm.CUSTOMERS_MANAGE,
         "update": Perm.CUSTOMERS_MANAGE,
         "partial_update": Perm.CUSTOMERS_MANAGE,
+        "destroy": Perm.LEDGER_MANAGE,
+        "merge": Perm.LEDGER_MANAGE,
+        "usage": Perm.CUSTOMERS_VIEW,
+        "duplicates": Perm.LEDGER_MANAGE,
         "statement": Perm.LEDGER_VIEW,
         "unbilled_orders": Perm.DOCUMENTS_ISSUE,
         "adjust_balance": Perm.LEDGER_MANAGE,
@@ -166,6 +180,44 @@ class CustomerViewSet(
             metadata={"fields": sorted(serializer.validated_data)},
             request=self.request,
         )
+
+    def perform_destroy(self, instance):
+        services.delete_customer(customer=instance, user=self.request.user, request=self.request)
+
+    @extend_schema(responses=CustomerUsageSerializer)
+    @action(detail=True, methods=["get"])
+    def usage(self, request, pk=None):
+        """How many orders, bills, payments and ledger entries the customer has."""
+        counts = services.usage(self.get_object())
+        return Response(
+            CustomerUsageSerializer({**counts, "can_delete": not any(counts.values())}).data
+        )
+
+    @extend_schema(request=CustomerMergeInputSerializer, responses=CustomerMergeResultSerializer)
+    @action(detail=True, methods=["post"])
+    def merge(self, request, pk=None):
+        """Merge a duplicate into this customer: its orders, bills, payments and ledger
+        move here, missing details are filled in, and the duplicate is removed."""
+        keep = self.get_object()
+        serializer = CustomerMergeInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        moved = services.merge_customers(
+            keep=keep,
+            duplicate=serializer.validated_data["duplicate"],
+            user=request.user,
+            request=request,
+        )
+        customer = self.get_queryset().get(pk=keep.pk)
+        return Response(CustomerMergeResultSerializer({"customer": customer, "moved": moved}).data)
+
+    @extend_schema(responses=DuplicateGroupSerializer(many=True))
+    @action(detail=False, methods=["get"], pagination_class=None, filter_backends=[])
+    def duplicates(self, request):
+        """Customers that share a name (ignoring capitals), to merge."""
+        groups = [
+            {"name": group[0].name, "customers": group} for group in services.duplicate_groups()
+        ]
+        return Response(DuplicateGroupSerializer(groups, many=True).data)
 
     @extend_schema(
         parameters=[

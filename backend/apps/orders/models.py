@@ -199,3 +199,40 @@ class OrderItemAddOn(BusinessOwned):
 
     def __str__(self) -> str:
         return f"{self.name} ({self.amount})"
+
+
+class MaterialRequirementStatus(models.TextChoices):
+    PENDING = "pending", "Pending review"
+    RECORDED = "recorded", "Recorded"
+    CANCELLED = "cancelled", "Cancelled"
+
+
+class OrderMaterialRequirement(BusinessOwned, TimeStampedModel):
+    order_item = models.ForeignKey(
+        OrderItem, on_delete=models.CASCADE, related_name="material_requirements"
+    )
+    stock_item = models.ForeignKey(
+        "inventory.StockItem", on_delete=models.PROTECT, related_name="order_requirements"
+    )
+    basis = models.CharField(max_length=8)
+    quantity_required = models.DecimalField(max_digits=12, decimal_places=2)
+    quantity_available = models.DecimalField(max_digits=12, decimal_places=2)
+    quantity_recorded = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
+    detail = models.CharField(max_length=255, blank=True)
+    status = models.CharField(
+        max_length=10,
+        choices=MaterialRequirementStatus.choices,
+        default=MaterialRequirementStatus.PENDING,
+        db_index=True,
+    )
+
+    class Meta:
+        ordering = ["order_item", "stock_item"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["order_item", "stock_item"], name="uniq_order_material_requirement"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.order_item}: {self.stock_item.name} × {self.quantity_required}"

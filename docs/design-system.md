@@ -2,6 +2,12 @@
 
 Defined in `frontend/src/app/theme.ts` (Mantine theme) and `frontend/src/styles/global.css` (tokens and global rules). Printed documents follow the same palette (`backend/templates/documents/base.html`).
 
+> **December 2026 revamp:** the app moved to warm stone neutrals, the Geist font, softer
+> 16 px cards, a white sidebar and an orange logo tile, to match the Figma designs. Chart
+> colours live in `frontend/src/lib/chartColors.ts`. See [ui-revamp.md](ui-revamp.md) for
+> the new values; the tables below describe the earlier slate look and are being updated
+> section by section.
+
 ## Colour
 
 The client's reference slate palette for everything neutral, plus **one accent, orange**, chosen on 27 Oct 2026 because an all-slate interface read as flat and the main actions did not stand out. In-between shades come from the same families (Tailwind slate and orange), which Mantine needs for hover and border states.

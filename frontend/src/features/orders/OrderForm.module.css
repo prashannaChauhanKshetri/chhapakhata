@@ -9,8 +9,9 @@
 
 .itemResult {
   margin-top: var(--mantine-spacing-sm);
-  padding-top: var(--mantine-spacing-sm);
-  border-top: 1px dashed var(--ck-border);
+  padding: 12px 14px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--ck-accent-wash);
 }
 
 .moreToggle {
@@ -38,7 +39,7 @@
   justify-content: space-between;
   align-items: baseline;
   padding-top: var(--mantine-spacing-sm);
-  border-top: 1px solid var(--mantine-color-slate-9);
+  border-top: 1px solid var(--ck-border);
 }
 
 /* Phones: keep the total and the main action within thumb reach. */

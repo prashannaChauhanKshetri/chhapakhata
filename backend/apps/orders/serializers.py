@@ -11,9 +11,17 @@ from apps.core.permissions import Perm
 from apps.core.serializers import BSDateField, UserRefSerializer
 from apps.customers.models import Customer
 from apps.customers.serializers import CustomerRefSerializer
+from apps.inventory.models import Roll, RollStatus, StockItem
 from apps.production.selectors import order_progress
 
-from .models import DiscountType, Order, OrderItem, OrderItemAddOn, OrderStatus
+from .models import (
+    DiscountType,
+    Order,
+    OrderItem,
+    OrderItemAddOn,
+    OrderMaterialRequirement,
+    OrderStatus,
+)
 from .services import EDITABLE_STATUSES
 
 MONEY = {"max_digits": 12, "decimal_places": 2}
@@ -28,6 +36,39 @@ class OrderItemAddOnSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderItemAddOn
         fields = ["id", "addon", "name", "basis", "basis_label", "rate", "quantity", "amount"]
+
+
+class OrderMaterialRequirementSerializer(serializers.ModelSerializer):
+    stock_item_name = serializers.CharField(source="stock_item.name", read_only=True)
+    unit = serializers.CharField(source="stock_item.unit", read_only=True)
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+
+    class Meta:
+        model = OrderMaterialRequirement
+        fields = [
+            "id",
+            "stock_item",
+            "stock_item_name",
+            "unit",
+            "basis",
+            "quantity_required",
+            "quantity_available",
+            "quantity_recorded",
+            "status",
+            "status_label",
+            "detail",
+        ]
+
+
+class OrderMaterialMovementSerializer(serializers.Serializer):
+    stock_item_name = serializers.CharField(source="stock_item.name")
+    unit = serializers.CharField(source="stock_item.unit")
+    movement_type = serializers.CharField()
+    movement_type_label = serializers.CharField(source="get_movement_type_display")
+    quantity = serializers.DecimalField(**MONEY)
+    roll_code = serializers.CharField(source="roll.code", allow_null=True, default=None)
+    reason = serializers.CharField()
+    created_at = serializers.DateTimeField()
 
 
 class JobRefSerializer(serializers.Serializer):
@@ -47,6 +88,8 @@ class OrderItemSerializer(serializers.ModelSerializer):
     min_applied = serializers.BooleanField(read_only=True)
     size_label = serializers.CharField(read_only=True)
     job = serializers.SerializerMethodField()
+    materials = serializers.SerializerMethodField()
+    material_requirements = OrderMaterialRequirementSerializer(many=True, read_only=True)
 
     class Meta:
         model = OrderItem
@@ -82,12 +125,25 @@ class OrderItemSerializer(serializers.ModelSerializer):
             "design_file_ref",
             "addons",
             "job",
+            "materials",
+            "material_requirements",
         ]
 
     @extend_schema_field(JobRefSerializer(allow_null=True))
     def get_job(self, obj: OrderItem) -> dict | None:
         job = getattr(obj, "job", None)
         return JobRefSerializer(job).data if job is not None else None
+
+    @extend_schema_field(OrderMaterialMovementSerializer(many=True))
+    def get_materials(self, obj: OrderItem) -> list[dict]:
+        movements = {movement.pk: movement for movement in obj.stock_movements.all()}
+        job = getattr(obj, "job", None)
+        if job is not None:
+            movements.update({movement.pk: movement for movement in job.stock_movements.all()})
+        ordered = sorted(
+            movements.values(), key=lambda movement: (movement.created_at, movement.pk)
+        )
+        return OrderMaterialMovementSerializer(ordered, many=True).data
 
 
 class OrderProgressSerializer(serializers.Serializer):
@@ -175,6 +231,7 @@ class OrderActionsSerializer(serializers.Serializer):
     can_invoice = serializers.BooleanField()
     can_deliver = serializers.BooleanField()
     can_receive_payment = serializers.BooleanField()
+    can_record_materials = serializers.BooleanField()
 
 
 class OrderDetailSerializer(OrderListSerializer):
@@ -182,6 +239,7 @@ class OrderDetailSerializer(OrderListSerializer):
     payments = serializers.SerializerMethodField()
     invoices = serializers.SerializerMethodField()
     discount_type_label = serializers.CharField(source="get_discount_type_display", read_only=True)
+    material_deduction_mode = serializers.SerializerMethodField()
     actions = serializers.SerializerMethodField()
 
     class Meta(OrderListSerializer.Meta):
@@ -201,6 +259,7 @@ class OrderDetailSerializer(OrderListSerializer):
             "delivered_at",
             "cancelled_at",
             "cancel_reason",
+            "material_deduction_mode",
             "items",
             "payments",
             "invoices",
@@ -224,16 +283,29 @@ class OrderDetailSerializer(OrderListSerializer):
         ]
         return OrderPaymentSerializer(rows, many=True).data
 
+    def get_material_deduction_mode(self, obj: Order) -> str:
+        from apps.core.models import ShopSettings
+
+        shop = self.context.get("shop") or ShopSettings.load()
+        self.context["shop"] = shop
+        return shop.material_deduction_mode
+
     @extend_schema_field(OrderInvoiceSerializer(many=True))
     def get_invoices(self, obj: Order) -> list[dict]:
         return OrderInvoiceSerializer(obj.invoices.order_by("-created_at"), many=True).data
 
     @extend_schema_field(OrderActionsSerializer)
     def get_actions(self, obj: Order) -> dict:
+        from apps.core.models import MaterialDeductionMode, ShopSettings
+
         user = self.context["request"].user
         invoiced = any(i.status == InvoiceStatus.ISSUED for i in obj.invoices.all())
         live = obj.status not in (OrderStatus.CANCELLED, OrderStatus.QUOTATION)
         paid = getattr(obj, "paid_amount", Decimal("0"))
+        shop = ShopSettings.load()
+        has_pending_materials = OrderMaterialRequirement.objects.filter(
+            order_item__order=obj, status="pending"
+        ).exists()
         return {
             "can_edit": user.can(Perm.ORDERS_MANAGE)
             and obj.status in EDITABLE_STATUSES
@@ -250,6 +322,14 @@ class OrderDetailSerializer(OrderListSerializer):
             "can_receive_payment": user.can(Perm.PAYMENTS_RECEIVE)
             and live
             and obj.total - paid > 0,
+            # In automatic mode, manual entry is only the shortage-review path.
+            "can_record_materials": user.can(Perm.INVENTORY_RECORD_USAGE)
+            and obj.status
+            not in (OrderStatus.QUOTATION, OrderStatus.CANCELLED, OrderStatus.DELIVERED)
+            and (
+                shop.material_deduction_mode == MaterialDeductionMode.MANUAL
+                or has_pending_materials
+            ),
         }
 
 
@@ -359,6 +439,44 @@ class OrderWriteSerializer(PricingInputSerializer):
         write_only=True,
         help_text="Create as a confirmed order instead of a quotation.",
     )
+
+
+class OrderMaterialLineInputSerializer(serializers.Serializer):
+    order_item = serializers.PrimaryKeyRelatedField(queryset=OrderItem.objects.all())
+    stock_item = serializers.PrimaryKeyRelatedField(
+        queryset=StockItem.objects.filter(is_active=True)
+    )
+    quantity = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"))
+    roll = serializers.PrimaryKeyRelatedField(
+        queryset=Roll.objects.filter(status=RollStatus.ACTIVE),
+        required=False,
+        allow_null=True,
+    )
+
+    def validate(self, attrs):
+        stock_item = attrs["stock_item"]
+        roll = attrs.get("roll")
+        if stock_item.is_roll_media:
+            if roll is None:
+                raise serializers.ValidationError({"roll": ["Choose the roll."]})
+            if roll.stock_item_id != stock_item.pk:
+                raise serializers.ValidationError(
+                    {"roll": ["Choose a roll belonging to this stock item."]}
+                )
+        elif roll is not None:
+            raise serializers.ValidationError(
+                {"roll": ["Only roll media can be linked to a roll."]}
+            )
+        return attrs
+
+
+class OrderMaterialsWriteSerializer(serializers.Serializer):
+    lines = OrderMaterialLineInputSerializer(many=True)
+
+    def validate_lines(self, lines):
+        if not lines:
+            raise serializers.ValidationError("Add at least one material line.")
+        return lines
 
 
 class PricePreviewRequestSerializer(PricingInputSerializer):

@@ -16,7 +16,16 @@ export interface BarListRow {
  * Ranked values as labelled bars: one hue, every number written out, so it
  * reads without hovering and works at phone width.
  */
-export function BarList({ rows, empty }: { rows: BarListRow[]; empty: ReactNode }) {
+export function BarList({
+  rows,
+  empty,
+  color = 'orange.6',
+}: {
+  rows: BarListRow[];
+  empty: ReactNode;
+  /** Bar fill; one hue for the whole list. */
+  color?: string;
+}) {
   const max = Math.max(...rows.map((r) => r.value), 0);
   if (rows.length === 0 || max <= 0) {
     return (
@@ -52,13 +61,13 @@ export function BarList({ rows, empty }: { rows: BarListRow[]; empty: ReactNode 
           </Group>
           <Box
             h={6}
-            bg="slate.1"
+            bg="var(--ck-subtle)"
             style={{ borderRadius: 4, overflow: 'hidden' }}
             aria-hidden="true"
           >
             <Box
               h="100%"
-              bg="slate.6"
+              bg={color}
               style={{
                 width: `${Math.max((row.value / max) * 100, row.value > 0 ? 2 : 0)}%`,
                 borderRadius: 4,

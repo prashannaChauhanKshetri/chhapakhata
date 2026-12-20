@@ -1,6 +1,10 @@
 import {
+  Alert,
   Button,
+  Card,
+  Grid,
   Group,
+  ActionIcon,
   NumberInput,
   SegmentedControl,
   Select,
@@ -42,6 +46,10 @@ export function MediaTypeForm({ media, initialName, onSaved, onDone }: MediaType
     queryKey: ['stock-items', { kind: 'roll_media' }],
     queryFn: () => apiGet<StockItem[]>('/api/v1/stock-items/', { kind: 'roll_media' }),
   });
+  const { data: stockItems = [], error: stockItemsError } = useQuery({
+    queryKey: ['stock-items', { is_active: true }],
+    queryFn: () => apiGet<StockItem[]>('/api/v1/stock-items/', { is_active: true }),
+  });
   const form = useForm({
     initialValues: {
       name: media?.name ?? initialName ?? '',
@@ -52,6 +60,12 @@ export function MediaTypeForm({ media, initialName, onSaved, onDone }: MediaType
           ? ('' as number | string)
           : toNumber(media.min_sqft),
       material: media?.material ? String(media.material) : null,
+      material_recipes:
+        media?.material_recipes?.map((recipe) => ({
+          stock_item: String(recipe.stock_item),
+          basis: recipe.basis,
+          quantity_per_basis: toNumber(recipe.quantity_per_basis) as number | string,
+        })) ?? [],
       description: media?.description ?? '',
       sort_order: media?.sort_order ?? 0,
       is_active: media?.is_active ?? true,
@@ -62,6 +76,20 @@ export function MediaTypeForm({ media, initialName, onSaved, onDone }: MediaType
     },
   });
   const submit = form.onSubmit(async (values) => {
+    const emptyRecipe = values.material_recipes.findIndex(
+      (recipe) => !recipe.stock_item || Number(recipe.quantity_per_basis) <= 0,
+    );
+    if (emptyRecipe >= 0) {
+      if (!values.material_recipes[emptyRecipe].stock_item) {
+        form.setFieldError(`material_recipes.${emptyRecipe}.stock_item`, 'Choose a stock item');
+      } else {
+        form.setFieldError(
+          `material_recipes.${emptyRecipe}.quantity_per_basis`,
+          'Enter a quantity above zero',
+        );
+      }
+      return;
+    }
     setBusy(true);
     const body = {
       ...values,
@@ -69,6 +97,11 @@ export function MediaTypeForm({ media, initialName, onSaved, onDone }: MediaType
       min_sqft:
         values.min_sqft === '' || values.pricing_unit === 'piece' ? null : String(values.min_sqft),
       material: values.material ? Number(values.material) : null,
+      material_recipes: values.material_recipes.map((recipe) => ({
+        stock_item: Number(recipe.stock_item),
+        basis: recipe.basis,
+        quantity_per_basis: String(recipe.quantity_per_basis),
+      })),
     };
     try {
       const saved = media
@@ -134,6 +167,94 @@ export function MediaTypeForm({ media, initialName, onSaved, onDone }: MediaType
           data={materials.map((m) => ({ value: String(m.id), label: m.name }))}
           {...form.getInputProps('material')}
         />
+        <Stack gap="xs">
+          {stockItemsError && (
+            <Alert color="red" title="Could not load raw materials">
+              {stockItemsError instanceof Error
+                ? stockItemsError.message
+                : 'Refresh and try again.'}
+            </Alert>
+          )}
+          <Group justify="space-between" align="flex-start">
+            <div>
+              <Text size="sm" fw={500}>
+                Raw-material recipe
+              </Text>
+              <Text size="xs" c="dimmed">
+                Quantities are used when an order is confirmed in automatic mode.
+              </Text>
+            </div>
+            <Button
+              size="xs"
+              variant="light"
+              disabled={!!stockItemsError || stockItems.every((item) => item.is_roll_media)}
+              onClick={() =>
+                form.insertListItem('material_recipes', {
+                  stock_item: '',
+                  basis: 'piece',
+                  quantity_per_basis: '' as number | string,
+                })
+              }
+            >
+              Add material
+            </Button>
+          </Group>
+          {form.values.material_recipes.map((_recipe, index) => (
+            <Card key={index} withBorder padding="sm">
+              <Group justify="space-between" mb="xs">
+                <Text size="xs" fw={600} c="dimmed">
+                  Material {index + 1}
+                </Text>
+                <ActionIcon
+                  aria-label={`Remove raw-material recipe ${index + 1}`}
+                  variant="subtle"
+                  color="red"
+                  onClick={() => form.removeListItem('material_recipes', index)}
+                >
+                  ×
+                </ActionIcon>
+              </Group>
+              <Grid align="flex-end" gap="sm">
+                <Grid.Col span={{ base: 12, sm: 6 }}>
+                  <Select
+                    label="Raw material"
+                    placeholder="Select item"
+                    data={stockItems
+                      .filter((item) => !item.is_roll_media)
+                      .map((item) => ({ value: String(item.id), label: item.name }))}
+                    {...form.getInputProps(`material_recipes.${index}.stock_item`)}
+                  />
+                </Grid.Col>
+                <Grid.Col span={{ base: 12, sm: 3 }}>
+                  <Select
+                    label="Usage basis"
+                    data={[
+                      { value: 'piece', label: 'Per piece' },
+                      { value: 'sqft', label: 'Per sq ft' },
+                      { value: 'line', label: 'Per order line' },
+                    ]}
+                    {...form.getInputProps(`material_recipes.${index}.basis`)}
+                  />
+                </Grid.Col>
+                <Grid.Col span={{ base: 12, sm: 3 }}>
+                  <NumberInput
+                    label="Quantity per basis"
+                    min={0.01}
+                    decimalScale={2}
+                    {...form.getInputProps(`material_recipes.${index}.quantity_per_basis`)}
+                  />
+                </Grid.Col>
+              </Grid>
+            </Card>
+          ))}
+          {form.values.material_recipes.length === 0 && (
+            <Text size="xs" c="dimmed">
+              {stockItems.some((item) => !item.is_roll_media)
+                ? 'No raw materials configured.'
+                : 'Add non-roll stock items in Inventory before setting a recipe.'}
+            </Text>
+          )}
+        </Stack>
         <TextInput label="Description" {...form.getInputProps('description')} />
         <Group grow>
           <NumberInput

@@ -33,6 +33,7 @@ const KINDS = [
 const UNITS = [
   { value: 'sqft', label: 'sq ft' },
   { value: 'litre', label: 'litre' },
+  { value: 'kg', label: 'kg' },
   { value: 'box', label: 'box' },
   { value: 'rft', label: 'running ft' },
   { value: 'pcs', label: 'piece' },
@@ -56,7 +57,15 @@ function useInvalidateStock() {
     );
 }
 
-export function StockItemForm({ item, onDone }: { item?: StockItem; onDone: () => void }) {
+export function StockItemForm({
+  item,
+  onSaved,
+  onDone,
+}: {
+  item?: StockItem;
+  onSaved?: (item: StockItem) => void;
+  onDone: () => void;
+}) {
   const invalidate = useInvalidateStock();
   const [busy, setBusy] = useState(false);
   const form = useForm({
@@ -74,13 +83,14 @@ export function StockItemForm({ item, onDone }: { item?: StockItem; onDone: () =
     setBusy(true);
     const body = { ...values, low_stock_level: String(toNumber(values.low_stock_level)) } as never;
     try {
-      if (item)
-        await unwrap(
-          api.PATCH('/api/v1/stock-items/{id}/', { params: { path: { id: item.id } }, body }),
-        );
-      else await unwrap(api.POST('/api/v1/stock-items/', { body }));
+      const saved = item
+        ? await unwrap(
+            api.PATCH('/api/v1/stock-items/{id}/', { params: { path: { id: item.id } }, body }),
+          )
+        : await unwrap(api.POST('/api/v1/stock-items/', { body }));
       await invalidate();
       notifySuccess(item ? 'Stock item updated' : 'Stock item added');
+      onSaved?.(saved);
       onDone();
     } catch (error) {
       handleFormError(error, form);
@@ -388,10 +398,10 @@ export function StockActionForm({
   );
 }
 
-export function openStockItemModal(item?: StockItem) {
+export function openStockItemModal(item?: StockItem, onSaved?: (item: StockItem) => void) {
   const id = modals.open({
     title: item ? `Edit ${item.name}` : 'New stock item',
-    children: <StockItemForm item={item} onDone={() => modals.close(id)} />,
+    children: <StockItemForm item={item} onSaved={onSaved} onDone={() => modals.close(id)} />,
   });
 }
 

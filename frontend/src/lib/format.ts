@@ -93,3 +93,58 @@ export function formatBalance(value: string | number | null | undefined): string
   if (n === 0) return moneyFormat.format(0);
   return `${moneyFormat.format(Math.abs(n))} ${n > 0 ? 'Dr' : 'Cr'}`;
 }
+
+/** BS month names, Baisakh first (as the server spells them). */
+export const BS_MONTHS = [
+  'Baisakh',
+  'Jestha',
+  'Asar',
+  'Shrawan',
+  'Bhadra',
+  'Asoj',
+  'Kartik',
+  'Mangsir',
+  'Poush',
+  'Magh',
+  'Falgun',
+  'Chaitra',
+] as const;
+
+/** `2083-04-09` → `9 Shrawan` (a BS date written as the shop says it). */
+export function bsDayMonth(bs: string | null | undefined): string {
+  if (!bs) return '';
+  const [, month, day] = bs.split('-').map(Number);
+  const name = BS_MONTHS[month - 1];
+  return name && day ? `${day} ${name}` : bs;
+}
+
+/** Whole rupees with the `Rs` prefix, for summaries: `Rs 4,82,350`. */
+export function formatRupees(value: string | number | null | undefined): string {
+  const n = toNumber(value);
+  return `${n < 0 ? '-' : ''}Rs ${qtyFormat.format(Math.round(Math.abs(n)))}`;
+}
+
+/** The last `count` BS months as "YYYY-MM", oldest first, ending with the month of `bsToday`. */
+export function lastBsMonths(bsToday: string, count = 6): string[] {
+  let [year, month] = bsToday.split('-').map(Number);
+  const out: string[] = [];
+  for (let i = 0; i < count; i += 1) {
+    out.unshift(`${year}-${String(month).padStart(2, '0')}`);
+    month -= 1;
+    if (month === 0) {
+      month = 12;
+      year -= 1;
+    }
+  }
+  return out;
+}
+
+/** A short axis label for money: 850, 40k, 1.5 L, 2 Cr. */
+export function compactTick(value: number): string {
+  const n = Math.abs(value);
+  const trim = (x: number) => String(Math.round(x * 10) / 10);
+  if (n >= 1_00_00_000) return `${trim(value / 1_00_00_000)} Cr`;
+  if (n >= 1_00_000) return `${trim(value / 1_00_000)} L`;
+  if (n >= 1_000) return `${trim(value / 1_000)}k`;
+  return String(value);
+}

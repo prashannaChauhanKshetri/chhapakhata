@@ -1,12 +1,28 @@
 from __future__ import annotations
 
+from django.db import transaction
 from rest_framework import serializers
 
 from apps.core.models import ShopSettings
 from apps.inventory.models import StockItem, StockKind
 from apps.tenancy.validators import unique_in_business
 
-from .models import AddOn, MediaType
+from .models import AddOn, MediaType, MediaTypeMaterialRecipe
+
+
+class MediaTypeMaterialRecipeSerializer(serializers.ModelSerializer):
+    stock_item = serializers.PrimaryKeyRelatedField(
+        queryset=StockItem.objects.filter(is_active=True).exclude(kind=StockKind.ROLL_MEDIA)
+    )
+
+    class Meta:
+        model = MediaTypeMaterialRecipe
+        fields = ["stock_item", "basis", "quantity_per_basis"]
+
+    def validate_quantity_per_basis(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Recipe quantity must be above zero.")
+        return value
 
 
 class MediaTypeSerializer(serializers.ModelSerializer):
@@ -18,6 +34,7 @@ class MediaTypeSerializer(serializers.ModelSerializer):
         allow_null=True,
         required=False,
     )
+    material_recipes = MediaTypeMaterialRecipeSerializer(many=True, required=False)
 
     class Meta:
         model = MediaType
@@ -31,6 +48,7 @@ class MediaTypeSerializer(serializers.ModelSerializer):
             "effective_min_sqft",
             "material",
             "material_name",
+            "material_recipes",
             "description",
             "is_active",
             "sort_order",
@@ -38,6 +56,41 @@ class MediaTypeSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["updated_at"]
         extra_kwargs = {"name": unique_in_business(MediaType)}
+
+    def validate_material_recipes(self, recipes):
+        ids = [recipe["stock_item"].pk for recipe in recipes]
+        if len(ids) != len(set(ids)):
+            raise serializers.ValidationError("Choose each raw material only once.")
+        return recipes
+
+    @transaction.atomic
+    def create(self, validated_data):
+        recipes = validated_data.pop("material_recipes", [])
+        media_type = super().create(validated_data)
+        self._save_recipes(media_type, recipes)
+        return media_type
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        recipes = validated_data.pop("material_recipes", None)
+        media_type = super().update(instance, validated_data)
+        if recipes is not None:
+            media_type.material_recipes.all().delete()
+            self._save_recipes(media_type, recipes)
+        return media_type
+
+    @staticmethod
+    def _save_recipes(media_type: MediaType, recipes: list[dict]) -> None:
+        MediaTypeMaterialRecipe.objects.bulk_create(
+            [
+                MediaTypeMaterialRecipe(
+                    business_id=media_type.business_id,
+                    media_type=media_type,
+                    **recipe,
+                )
+                for recipe in recipes
+            ]
+        )
 
     def get_effective_min_sqft(self, obj: MediaType) -> str:
         if obj.min_sqft is not None:

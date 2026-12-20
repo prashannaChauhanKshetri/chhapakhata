@@ -37,7 +37,15 @@ from apps.core.models import ShopSettings
 from apps.core.money import ZERO, fmt_qty, q2
 from apps.core.sequences import DocType, next_number
 
-from .models import DiscountType, Order, OrderItem, OrderItemAddOn, OrderStatus, RateSource
+from .models import (
+    DiscountType,
+    Order,
+    OrderItem,
+    OrderItemAddOn,
+    OrderMaterialRequirement,
+    OrderStatus,
+    RateSource,
+)
 from .selectors import LastRate, last_rates_for
 
 EDITABLE_STATUSES = {
@@ -523,6 +531,25 @@ def update_order(
     pricing = calculate(data, order=order)
     check_discount_limit(user, pricing)
 
+    from apps.core.models import MaterialDeductionMode
+    from apps.inventory.models import StockMovement
+    from apps.inventory.services import (
+        apply_order_material_recipes,
+        reverse_automatic_order_materials,
+    )
+
+    automatic_mode = ShopSettings.load().material_deduction_mode == MaterialDeductionMode.AUTOMATIC
+    has_automatic_history = (
+        StockMovement.objects.filter(order_item__order=order, automatic_order=True).exists()
+        or OrderMaterialRequirement.objects.filter(order_item__order=order).exists()
+    )
+    refresh_automatic_materials = order.status != OrderStatus.QUOTATION and (
+        automatic_mode or has_automatic_history
+    )
+    if refresh_automatic_materials:
+        reverse_automatic_order_materials(order=order, user=user, request=request)
+        OrderMaterialRequirement.objects.filter(order_item__order=order).delete()
+
     existing = {i.pk: i for i in order.items.select_related("job")}
     kept_ids = {i.id for i in data.items if i.id}
     unknown = kept_ids - set(existing)
@@ -532,12 +559,14 @@ def update_order(
         if item_id in kept_ids:
             continue
         job = getattr(item, "job", None)
-        if job is not None and (job.stage >= Stage.PRINTING or job.material_recorded):
+        if item.stock_movements.exists() or (
+            job is not None and (job.stage >= Stage.PRINTING or job.material_recorded)
+        ):
             raise BusinessError(
                 {
                     "items": [
-                        f"Item {item.line_no} ({job.job_no}) is already printed, "
-                        "so it cannot be removed."
+                        f"Item {item.line_no} ({job.job_no if job else item.media_name}) "
+                        "has material usage recorded or has been printed, so it cannot be removed."
                     ]
                 }
             )
@@ -573,6 +602,8 @@ def update_order(
     order.save()
     if order.status != OrderStatus.QUOTATION:
         create_jobs_for_order(order, user)  # jobs for newly added items
+        if automatic_mode:
+            apply_order_material_recipes(order=order, user=user, request=request)
         from apps.billing.services import sync_order_charge
 
         sync_order_charge(order, user, why="changed")
@@ -631,6 +662,9 @@ def confirm_order(*, order: Order, user: Any, request: Any = None) -> Order:
     order.confirmed_at = timezone.now()
     order.save(update_fields=["status", "confirmed_at", "updated_at"])
     create_jobs_for_order(order, user)
+    from apps.inventory.services import apply_order_material_recipes
+
+    apply_order_material_recipes(order=order, user=user, request=request)
     # On the customer's statement from the order day, until it is billed.
     from apps.billing.services import sync_order_charge
 
@@ -652,6 +686,9 @@ def cancel_order(*, order: Order, user: Any, reason: str, request: Any = None) -
         raise BusinessError(f"A {order.get_status_display().lower()} order cannot be cancelled.")
     if has_active_invoice(order):
         raise BusinessError("Cancel the order's invoice first.")
+    from apps.inventory.services import reverse_automatic_order_materials
+
+    reverse_automatic_order_materials(order=order, user=user, request=request)
     cancel_jobs_for_order(order, user, reason)
     order.status = OrderStatus.CANCELLED
     order.cancelled_at = timezone.now()

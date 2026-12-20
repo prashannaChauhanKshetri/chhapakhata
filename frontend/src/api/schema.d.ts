@@ -199,10 +199,20 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Customers with their running balance. Customers are deactivated, never deleted. */
+        /**
+         * @description Customers with their running balance.
+         *
+         *     Only a customer with no orders, bills or payments can be deleted; duplicates
+         *     are merged, which moves everything onto the customer that is kept.
+         */
         get: operations["customers_list"];
         put?: never;
-        /** @description Customers with their running balance. Customers are deactivated, never deleted. */
+        /**
+         * @description Customers with their running balance.
+         *
+         *     Only a customer with no orders, bills or payments can be deleted; duplicates
+         *     are merged, which moves everything onto the customer that is kept.
+         */
         post: operations["customers_create"];
         delete?: never;
         options?: never;
@@ -217,15 +227,36 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Customers with their running balance. Customers are deactivated, never deleted. */
+        /**
+         * @description Customers with their running balance.
+         *
+         *     Only a customer with no orders, bills or payments can be deleted; duplicates
+         *     are merged, which moves everything onto the customer that is kept.
+         */
         get: operations["customers_retrieve"];
-        /** @description Customers with their running balance. Customers are deactivated, never deleted. */
+        /**
+         * @description Customers with their running balance.
+         *
+         *     Only a customer with no orders, bills or payments can be deleted; duplicates
+         *     are merged, which moves everything onto the customer that is kept.
+         */
         put: operations["customers_update"];
         post?: never;
-        delete?: never;
+        /**
+         * @description Customers with their running balance.
+         *
+         *     Only a customer with no orders, bills or payments can be deleted; duplicates
+         *     are merged, which moves everything onto the customer that is kept.
+         */
+        delete: operations["customers_destroy"];
         options?: never;
         head?: never;
-        /** @description Customers with their running balance. Customers are deactivated, never deleted. */
+        /**
+         * @description Customers with their running balance.
+         *
+         *     Only a customer with no orders, bills or payments can be deleted; duplicates
+         *     are merged, which moves everything onto the customer that is kept.
+         */
         patch: operations["customers_partial_update"];
         trace?: never;
     };
@@ -240,6 +271,26 @@ export interface paths {
         put?: never;
         /** @description Owner-only correction to a customer's balance, with a reason. */
         post: operations["customers_adjust_balance_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{id}/merge/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Merge a duplicate into this customer: its orders, bills, payments and ledger
+         *     move here, missing details are filled in, and the duplicate is removed.
+         */
+        post: operations["customers_merge_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -315,6 +366,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customers/{id}/usage/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How many orders, bills, payments and ledger entries the customer has. */
+        get: operations["customers_usage_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/duplicates/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Customers that share a name (ignoring capitals), to merge. */
+        get: operations["customers_duplicates_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/": {
         parameters: {
             query?: never;
@@ -324,6 +409,23 @@ export interface paths {
         };
         /** @description Role-aware home screen data. Sections a user may not see are omitted. */
         get: operations["dashboard_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/trend/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Billed and collected over time for the dashboard chart (owner). */
+        get: operations["dashboard_trend_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -661,6 +763,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nav-counts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Small numbers beside sidebar items (open orders, low-stock items) and for
+         *     the bell (1 when backups need attention). Each is sent only to users who can
+         *     open that page.
+         */
+        get: operations["nav_counts_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders/": {
         parameters: {
             query?: never;
@@ -793,6 +916,23 @@ export interface paths {
         get: operations["orders_job_tickets_pdf_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{id}/materials/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Quotations and orders. Status changes go through explicit actions. */
+        post: operations["orders_materials_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -963,6 +1103,25 @@ export interface paths {
         };
         /** @description Stock received from suppliers. */
         get: operations["purchases_retrieve"];
+        /** @description Stock received from suppliers. */
+        put: operations["purchases_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Stock received from suppliers. */
+        patch: operations["purchases_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/purchases/{id}/bill-image/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Stock received from suppliers. */
+        get: operations["purchases_bill_image_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1900,7 +2059,7 @@ export interface components {
         AddOn: {
             readonly id: number;
             name: string;
-            basis: components["schemas"]["BasisEnum"];
+            basis: components["schemas"]["Basis50fEnum"];
             readonly basis_label: string;
             /** Format: decimal */
             rate: string;
@@ -1918,7 +2077,7 @@ export interface components {
         };
         AddOnRequest: {
             name: string;
-            basis: components["schemas"]["BasisEnum"];
+            basis: components["schemas"]["Basis50fEnum"];
             /** Format: decimal */
             rate: string;
             /**
@@ -2650,7 +2809,7 @@ export interface components {
          *     * `percent` - Percent of print amount
          * @enum {string}
          */
-        BasisEnum: "fixed" | "per_piece" | "per_sqft" | "per_running_ft" | "percent";
+        Basis50fEnum: "fixed" | "per_piece" | "per_sqft" | "per_running_ft" | "percent";
         /** @description Make a bill: one or more of a customer's orders, with or without VAT. */
         BillInputRequest: {
             customer: number;
@@ -2779,6 +2938,15 @@ export interface components {
             readonly created_at: string;
             readonly created_at_bs: string;
         };
+        CustomerMergeInputRequest: {
+            /** @description The customer to merge into this one; it is removed afterwards. */
+            duplicate: number;
+        };
+        CustomerMergeResult: {
+            customer: components["schemas"]["Customer"];
+            /** @description How many records moved across. */
+            moved: components["schemas"]["CustomerRecordCounts"];
+        };
         CustomerMini: {
             id: number;
             name: string;
@@ -2803,6 +2971,12 @@ export interface components {
             readonly order_date_bs: string;
             /** @description Number of orders with this item */
             times: number;
+        };
+        CustomerRecordCounts: {
+            orders: number;
+            invoices: number;
+            payments: number;
+            ledger_entries: number;
         };
         CustomerRef: {
             readonly id: number;
@@ -2845,6 +3019,14 @@ export interface components {
          * @enum {string}
          */
         CustomerTypeEnum: "individual" | "business";
+        /** @description What belongs to a customer: a customer with none of these can be deleted. */
+        CustomerUsage: {
+            orders: number;
+            invoices: number;
+            payments: number;
+            ledger_entries: number;
+            can_delete: boolean;
+        };
         CustomersAdjustBalanceCreateAmountErrorComponent: {
             /**
              * @description * `amount` - amount (enum property replaced by openapi-typescript)
@@ -3108,6 +3290,8 @@ export interface components {
             type: "validation_error";
             errors: components["schemas"]["CustomersCreateError"][];
         };
+        CustomersDestroyErrorResponse400: components["schemas"]["ParseErrorResponse"];
+        CustomersDuplicatesListErrorResponse400: components["schemas"]["ParseErrorResponse"];
         CustomersListCustomerTypeErrorComponent: {
             /**
              * @description * `customer_type` - customer_type (enum property replaced by openapi-typescript)
@@ -3130,6 +3314,46 @@ export interface components {
              */
             type: "validation_error";
             errors: components["schemas"]["CustomersListError"][];
+        };
+        CustomersMergeCreateDuplicateErrorComponent: {
+            /**
+             * @description * `duplicate` - duplicate (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "duplicate";
+            /**
+             * @description * `does_not_exist` - does_not_exist
+             *     * `incorrect_type` - incorrect_type
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "does_not_exist" | "incorrect_type" | "null" | "required";
+            detail: string;
+        };
+        CustomersMergeCreateError: components["schemas"]["CustomersMergeCreateNonFieldErrorsErrorComponent"] | components["schemas"]["CustomersMergeCreateDuplicateErrorComponent"];
+        CustomersMergeCreateErrorResponse400: components["schemas"]["CustomersMergeCreateValidationError"] | components["schemas"]["ParseErrorResponse"];
+        CustomersMergeCreateNonFieldErrorsErrorComponent: {
+            /**
+             * @description * `non_field_errors` - non_field_errors (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "non_field_errors";
+            /**
+             * @description * `invalid` - invalid
+             *     * `null` - null
+             * @enum {string}
+             */
+            code: "invalid" | "null";
+            detail: string;
+        };
+        CustomersMergeCreateValidationError: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "validation_error";
+            errors: components["schemas"]["CustomersMergeCreateError"][];
         };
         CustomersOpeningBalanceCreateAmountErrorComponent: {
             /**
@@ -3656,7 +3880,9 @@ export interface components {
             type: "validation_error";
             errors: components["schemas"]["CustomersUpdateError"][];
         };
+        CustomersUsageRetrieveErrorResponse400: components["schemas"]["ParseErrorResponse"];
         DashboardRetrieveErrorResponse400: components["schemas"]["ParseErrorResponse"];
+        DashboardTrendRetrieveErrorResponse400: components["schemas"]["ParseErrorResponse"];
         DateConversion: {
             /** Format: date */
             ad: string;
@@ -3703,6 +3929,22 @@ export interface components {
          * @enum {string}
          */
         DiscountTypeEnum: "none" | "percent" | "amount";
+        DuplicateCustomer: {
+            id: number;
+            name: string;
+            phone: string;
+            address: string;
+            is_active: boolean;
+            orders_count: number;
+            entries_count: number;
+            /** Format: decimal */
+            balance: string;
+            readonly created_at_bs: string;
+        };
+        DuplicateGroup: {
+            name: string;
+            customers: components["schemas"]["DuplicateCustomer"][];
+        };
         DuplicatePayment: {
             receipt_no: string;
             original_receipt_no: string;
@@ -5236,6 +5478,12 @@ export interface components {
             date: string;
             status: components["schemas"]["DayStatusEnum"];
         };
+        /**
+         * @description * `automatic` - Automatic
+         *     * `manual` - Manual
+         * @enum {string}
+         */
+        MaterialDeductionModeEnum: "automatic" | "manual";
         MaterialInputRequest: {
             roll: number;
             /** Format: decimal */
@@ -5291,11 +5539,31 @@ export interface components {
             readonly effective_min_sqft: string;
             material: number | null;
             readonly material_name: string;
+            material_recipes: components["schemas"]["MediaTypeMaterialRecipe"][];
             description: string;
             is_active: boolean;
             sort_order: number;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        MediaTypeMaterialRecipe: {
+            stock_item: number;
+            basis: components["schemas"]["MediaTypeMaterialRecipeBasisEnum"];
+            /** Format: decimal */
+            quantity_per_basis: string;
+        };
+        /**
+         * @description * `piece` - Per piece
+         *     * `sqft` - Per sq ft
+         *     * `line` - Once per order line
+         * @enum {string}
+         */
+        MediaTypeMaterialRecipeBasisEnum: "piece" | "sqft" | "line";
+        MediaTypeMaterialRecipeRequest: {
+            stock_item: number;
+            basis: components["schemas"]["MediaTypeMaterialRecipeBasisEnum"];
+            /** Format: decimal */
+            quantity_per_basis: string;
         };
         MediaTypeRequest: {
             name: string;
@@ -5312,6 +5580,7 @@ export interface components {
              */
             min_sqft?: string | null;
             material?: number | null;
+            material_recipes?: components["schemas"]["MediaTypeMaterialRecipeRequest"][];
             description?: string;
             is_active?: boolean;
             sort_order?: number;
@@ -5333,7 +5602,7 @@ export interface components {
             code: "invalid" | "max_length" | "null" | "null_characters_not_allowed" | "surrogate_characters_not_allowed";
             detail: string;
         };
-        MediaTypesCreateError: components["schemas"]["MediaTypesCreateNonFieldErrorsErrorComponent"] | components["schemas"]["MediaTypesCreateNameErrorComponent"] | components["schemas"]["MediaTypesCreatePricingUnitErrorComponent"] | components["schemas"]["MediaTypesCreateRateErrorComponent"] | components["schemas"]["MediaTypesCreateMinSqftErrorComponent"] | components["schemas"]["MediaTypesCreateMaterialErrorComponent"] | components["schemas"]["MediaTypesCreateDescriptionErrorComponent"] | components["schemas"]["MediaTypesCreateIsActiveErrorComponent"] | components["schemas"]["MediaTypesCreateSortOrderErrorComponent"];
+        MediaTypesCreateError: components["schemas"]["MediaTypesCreateNonFieldErrorsErrorComponent"] | components["schemas"]["MediaTypesCreateNameErrorComponent"] | components["schemas"]["MediaTypesCreatePricingUnitErrorComponent"] | components["schemas"]["MediaTypesCreateRateErrorComponent"] | components["schemas"]["MediaTypesCreateMinSqftErrorComponent"] | components["schemas"]["MediaTypesCreateMaterialErrorComponent"] | components["schemas"]["MediaTypesCreateMaterialRecipesNonFieldErrorsErrorComponent"] | components["schemas"]["MediaTypesCreateMaterialRecipesINDEXNonFieldErrorsErrorComponent"] | components["schemas"]["MediaTypesCreateMaterialRecipesINDEXStockItemErrorComponent"] | components["schemas"]["MediaTypesCreateMaterialRecipesINDEXBasisErrorComponent"] | components["schemas"]["MediaTypesCreateMaterialRecipesINDEXQuantityPerBasisErrorComponent"] | components["schemas"]["MediaTypesCreateDescriptionErrorComponent"] | components["schemas"]["MediaTypesCreateIsActiveErrorComponent"] | components["schemas"]["MediaTypesCreateSortOrderErrorComponent"];
         MediaTypesCreateErrorResponse400: components["schemas"]["MediaTypesCreateValidationError"] | components["schemas"]["ParseErrorResponse"];
         MediaTypesCreateIsActiveErrorComponent: {
             /**
@@ -5361,6 +5630,85 @@ export interface components {
              * @enum {string}
              */
             code: "does_not_exist" | "incorrect_type";
+            detail: string;
+        };
+        MediaTypesCreateMaterialRecipesINDEXBasisErrorComponent: {
+            /**
+             * @description * `material_recipes.INDEX.basis` - material_recipes.INDEX.basis (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "material_recipes.INDEX.basis";
+            /**
+             * @description * `invalid_choice` - invalid_choice
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "invalid_choice" | "null" | "required";
+            detail: string;
+        };
+        MediaTypesCreateMaterialRecipesINDEXNonFieldErrorsErrorComponent: {
+            /**
+             * @description * `material_recipes.INDEX.non_field_errors` - material_recipes.INDEX.non_field_errors (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "material_recipes.INDEX.non_field_errors";
+            /**
+             * @description * `invalid` - invalid
+             *     * `null` - null
+             * @enum {string}
+             */
+            code: "invalid" | "null";
+            detail: string;
+        };
+        MediaTypesCreateMaterialRecipesINDEXQuantityPerBasisErrorComponent: {
+            /**
+             * @description * `material_recipes.INDEX.quantity_per_basis` - material_recipes.INDEX.quantity_per_basis (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "material_recipes.INDEX.quantity_per_basis";
+            /**
+             * @description * `invalid` - invalid
+             *     * `max_decimal_places` - max_decimal_places
+             *     * `max_digits` - max_digits
+             *     * `max_string_length` - max_string_length
+             *     * `max_whole_digits` - max_whole_digits
+             *     * `min_value` - min_value
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "invalid" | "max_decimal_places" | "max_digits" | "max_string_length" | "max_whole_digits" | "min_value" | "null" | "required";
+            detail: string;
+        };
+        MediaTypesCreateMaterialRecipesINDEXStockItemErrorComponent: {
+            /**
+             * @description * `material_recipes.INDEX.stock_item` - material_recipes.INDEX.stock_item (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "material_recipes.INDEX.stock_item";
+            /**
+             * @description * `does_not_exist` - does_not_exist
+             *     * `incorrect_type` - incorrect_type
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "does_not_exist" | "incorrect_type" | "null" | "required";
+            detail: string;
+        };
+        MediaTypesCreateMaterialRecipesNonFieldErrorsErrorComponent: {
+            /**
+             * @description * `material_recipes.non_field_errors` - material_recipes.non_field_errors (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "material_recipes.non_field_errors";
+            /**
+             * @description * `not_a_list` - not_a_list
+             *     * `null` - null
+             * @enum {string}
+             */
+            code: "not_a_list" | "null";
             detail: string;
         };
         MediaTypesCreateMinSqftErrorComponent: {
@@ -5512,7 +5860,7 @@ export interface components {
             code: "invalid" | "max_length" | "null" | "null_characters_not_allowed" | "surrogate_characters_not_allowed";
             detail: string;
         };
-        MediaTypesPartialUpdateError: components["schemas"]["MediaTypesPartialUpdateNonFieldErrorsErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateNameErrorComponent"] | components["schemas"]["MediaTypesPartialUpdatePricingUnitErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateRateErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateMinSqftErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateMaterialErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateDescriptionErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateIsActiveErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateSortOrderErrorComponent"];
+        MediaTypesPartialUpdateError: components["schemas"]["MediaTypesPartialUpdateNonFieldErrorsErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateNameErrorComponent"] | components["schemas"]["MediaTypesPartialUpdatePricingUnitErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateRateErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateMinSqftErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateMaterialErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateMaterialRecipesNonFieldErrorsErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateMaterialRecipesINDEXNonFieldErrorsErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateMaterialRecipesINDEXStockItemErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateMaterialRecipesINDEXBasisErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateMaterialRecipesINDEXQuantityPerBasisErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateDescriptionErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateIsActiveErrorComponent"] | components["schemas"]["MediaTypesPartialUpdateSortOrderErrorComponent"];
         MediaTypesPartialUpdateErrorResponse400: components["schemas"]["MediaTypesPartialUpdateValidationError"] | components["schemas"]["ParseErrorResponse"];
         MediaTypesPartialUpdateIsActiveErrorComponent: {
             /**
@@ -5540,6 +5888,85 @@ export interface components {
              * @enum {string}
              */
             code: "does_not_exist" | "incorrect_type";
+            detail: string;
+        };
+        MediaTypesPartialUpdateMaterialRecipesINDEXBasisErrorComponent: {
+            /**
+             * @description * `material_recipes.INDEX.basis` - material_recipes.INDEX.basis (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "material_recipes.INDEX.basis";
+            /**
+             * @description * `invalid_choice` - invalid_choice
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "invalid_choice" | "null" | "required";
+            detail: string;
+        };
+        MediaTypesPartialUpdateMaterialRecipesINDEXNonFieldErrorsErrorComponent: {
+            /**
+             * @description * `material_recipes.INDEX.non_field_errors` - material_recipes.INDEX.non_field_errors (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "material_recipes.INDEX.non_field_errors";
+            /**
+             * @description * `invalid` - invalid
+             *     * `null` - null
+             * @enum {string}
+             */
+            code: "invalid" | "null";
+            detail: string;
+        };
+        MediaTypesPartialUpdateMaterialRecipesINDEXQuantityPerBasisErrorComponent: {
+            /**
+             * @description * `material_recipes.INDEX.quantity_per_basis` - material_recipes.INDEX.quantity_per_basis (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "material_recipes.INDEX.quantity_per_basis";
+            /**
+             * @description * `invalid` - invalid
+             *     * `max_decimal_places` - max_decimal_places
+             *     * `max_digits` - max_digits
+             *     * `max_string_length` - max_string_length
+             *     * `max_whole_digits` - max_whole_digits
+             *     * `min_value` - min_value
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "invalid" | "max_decimal_places" | "max_digits" | "max_string_length" | "max_whole_digits" | "min_value" | "null" | "required";
+            detail: string;
+        };
+        MediaTypesPartialUpdateMaterialRecipesINDEXStockItemErrorComponent: {
+            /**
+             * @description * `material_recipes.INDEX.stock_item` - material_recipes.INDEX.stock_item (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "material_recipes.INDEX.stock_item";
+            /**
+             * @description * `does_not_exist` - does_not_exist
+             *     * `incorrect_type` - incorrect_type
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "does_not_exist" | "incorrect_type" | "null" | "required";
+            detail: string;
+        };
+        MediaTypesPartialUpdateMaterialRecipesNonFieldErrorsErrorComponent: {
+            /**
+             * @description * `material_recipes.non_field_errors` - material_recipes.non_field_errors (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "material_recipes.non_field_errors";
+            /**
+             * @description * `not_a_list` - not_a_list
+             *     * `null` - null
+             * @enum {string}
+             */
+            code: "not_a_list" | "null";
             detail: string;
         };
         MediaTypesPartialUpdateMinSqftErrorComponent: {
@@ -5671,7 +6098,7 @@ export interface components {
             code: "invalid" | "max_length" | "null" | "null_characters_not_allowed" | "surrogate_characters_not_allowed";
             detail: string;
         };
-        MediaTypesUpdateError: components["schemas"]["MediaTypesUpdateNonFieldErrorsErrorComponent"] | components["schemas"]["MediaTypesUpdateNameErrorComponent"] | components["schemas"]["MediaTypesUpdatePricingUnitErrorComponent"] | components["schemas"]["MediaTypesUpdateRateErrorComponent"] | components["schemas"]["MediaTypesUpdateMinSqftErrorComponent"] | components["schemas"]["MediaTypesUpdateMaterialErrorComponent"] | components["schemas"]["MediaTypesUpdateDescriptionErrorComponent"] | components["schemas"]["MediaTypesUpdateIsActiveErrorComponent"] | components["schemas"]["MediaTypesUpdateSortOrderErrorComponent"];
+        MediaTypesUpdateError: components["schemas"]["MediaTypesUpdateNonFieldErrorsErrorComponent"] | components["schemas"]["MediaTypesUpdateNameErrorComponent"] | components["schemas"]["MediaTypesUpdatePricingUnitErrorComponent"] | components["schemas"]["MediaTypesUpdateRateErrorComponent"] | components["schemas"]["MediaTypesUpdateMinSqftErrorComponent"] | components["schemas"]["MediaTypesUpdateMaterialErrorComponent"] | components["schemas"]["MediaTypesUpdateMaterialRecipesNonFieldErrorsErrorComponent"] | components["schemas"]["MediaTypesUpdateMaterialRecipesINDEXNonFieldErrorsErrorComponent"] | components["schemas"]["MediaTypesUpdateMaterialRecipesINDEXStockItemErrorComponent"] | components["schemas"]["MediaTypesUpdateMaterialRecipesINDEXBasisErrorComponent"] | components["schemas"]["MediaTypesUpdateMaterialRecipesINDEXQuantityPerBasisErrorComponent"] | components["schemas"]["MediaTypesUpdateDescriptionErrorComponent"] | components["schemas"]["MediaTypesUpdateIsActiveErrorComponent"] | components["schemas"]["MediaTypesUpdateSortOrderErrorComponent"];
         MediaTypesUpdateErrorResponse400: components["schemas"]["MediaTypesUpdateValidationError"] | components["schemas"]["ParseErrorResponse"];
         MediaTypesUpdateIsActiveErrorComponent: {
             /**
@@ -5699,6 +6126,85 @@ export interface components {
              * @enum {string}
              */
             code: "does_not_exist" | "incorrect_type";
+            detail: string;
+        };
+        MediaTypesUpdateMaterialRecipesINDEXBasisErrorComponent: {
+            /**
+             * @description * `material_recipes.INDEX.basis` - material_recipes.INDEX.basis (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "material_recipes.INDEX.basis";
+            /**
+             * @description * `invalid_choice` - invalid_choice
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "invalid_choice" | "null" | "required";
+            detail: string;
+        };
+        MediaTypesUpdateMaterialRecipesINDEXNonFieldErrorsErrorComponent: {
+            /**
+             * @description * `material_recipes.INDEX.non_field_errors` - material_recipes.INDEX.non_field_errors (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "material_recipes.INDEX.non_field_errors";
+            /**
+             * @description * `invalid` - invalid
+             *     * `null` - null
+             * @enum {string}
+             */
+            code: "invalid" | "null";
+            detail: string;
+        };
+        MediaTypesUpdateMaterialRecipesINDEXQuantityPerBasisErrorComponent: {
+            /**
+             * @description * `material_recipes.INDEX.quantity_per_basis` - material_recipes.INDEX.quantity_per_basis (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "material_recipes.INDEX.quantity_per_basis";
+            /**
+             * @description * `invalid` - invalid
+             *     * `max_decimal_places` - max_decimal_places
+             *     * `max_digits` - max_digits
+             *     * `max_string_length` - max_string_length
+             *     * `max_whole_digits` - max_whole_digits
+             *     * `min_value` - min_value
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "invalid" | "max_decimal_places" | "max_digits" | "max_string_length" | "max_whole_digits" | "min_value" | "null" | "required";
+            detail: string;
+        };
+        MediaTypesUpdateMaterialRecipesINDEXStockItemErrorComponent: {
+            /**
+             * @description * `material_recipes.INDEX.stock_item` - material_recipes.INDEX.stock_item (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "material_recipes.INDEX.stock_item";
+            /**
+             * @description * `does_not_exist` - does_not_exist
+             *     * `incorrect_type` - incorrect_type
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "does_not_exist" | "incorrect_type" | "null" | "required";
+            detail: string;
+        };
+        MediaTypesUpdateMaterialRecipesNonFieldErrorsErrorComponent: {
+            /**
+             * @description * `material_recipes.non_field_errors` - material_recipes.non_field_errors (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "material_recipes.non_field_errors";
+            /**
+             * @description * `not_a_list` - not_a_list
+             *     * `null` - null
+             * @enum {string}
+             */
+            code: "not_a_list" | "null";
             detail: string;
         };
         MediaTypesUpdateMinSqftErrorComponent: {
@@ -5925,6 +6431,7 @@ export interface components {
          * @enum {string}
          */
         MovementTypeEnum: "opening" | "purchase" | "consumption" | "wastage" | "adjustment";
+        NavCountsRetrieveErrorResponse400: components["schemas"]["ParseErrorResponse"];
         NewItem: {
             name: string;
             pricing_unit: string;
@@ -6002,6 +6509,7 @@ export interface components {
             can_invoice: boolean;
             can_deliver: boolean;
             can_receive_payment: boolean;
+            can_record_materials: boolean;
         };
         OrderDetail: {
             readonly id: number;
@@ -6052,6 +6560,7 @@ export interface components {
             /** Format: date-time */
             cancelled_at: string | null;
             cancel_reason: string;
+            readonly material_deduction_mode: string;
             readonly items: components["schemas"]["OrderItem"][];
             readonly payments: components["schemas"]["OrderPayment"][];
             readonly invoices: components["schemas"]["OrderInvoice"][];
@@ -6126,12 +6635,14 @@ export interface components {
             design_file_ref: string;
             readonly addons: components["schemas"]["OrderItemAddOn"][];
             readonly job: components["schemas"]["JobRef"] | null;
+            readonly materials: components["schemas"]["OrderMaterialMovement"][];
+            readonly material_requirements: components["schemas"]["OrderMaterialRequirement"][];
         };
         OrderItemAddOn: {
             readonly id: number;
             addon: number;
             name: string;
-            basis: components["schemas"]["BasisEnum"];
+            basis: components["schemas"]["Basis50fEnum"];
             readonly basis_label: string;
             /** Format: decimal */
             rate: string;
@@ -6209,6 +6720,51 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
             readonly progress: components["schemas"]["OrderProgress"] | null;
+        };
+        OrderMaterialLineInputRequest: {
+            order_item: number;
+            stock_item: number;
+            /** Format: decimal */
+            quantity: string;
+            roll?: number | null;
+        };
+        OrderMaterialMovement: {
+            stock_item_name: string;
+            unit: string;
+            movement_type: string;
+            movement_type_label: string;
+            /** Format: decimal */
+            quantity: string;
+            roll_code: string | null;
+            reason: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        OrderMaterialRequirement: {
+            readonly id: number;
+            stock_item: number;
+            readonly stock_item_name: string;
+            readonly unit: string;
+            basis: string;
+            /** Format: decimal */
+            quantity_required: string;
+            /** Format: decimal */
+            quantity_available: string;
+            /** Format: decimal */
+            quantity_recorded: string;
+            status: components["schemas"]["OrderMaterialRequirementStatusEnum"];
+            readonly status_label: string;
+            detail: string;
+        };
+        /**
+         * @description * `pending` - Pending review
+         *     * `recorded` - Recorded
+         *     * `cancelled` - Cancelled
+         * @enum {string}
+         */
+        OrderMaterialRequirementStatusEnum: "pending" | "recorded" | "cancelled";
+        OrderMaterialsWriteRequest: {
+            lines: components["schemas"]["OrderMaterialLineInputRequest"][];
         };
         OrderPayment: {
             id: number;
@@ -7205,6 +7761,126 @@ export interface components {
              */
             type: "validation_error";
             errors: components["schemas"]["OrdersListError"][];
+        };
+        OrdersMaterialsCreateError: components["schemas"]["OrdersMaterialsCreateNonFieldErrorsErrorComponent"] | components["schemas"]["OrdersMaterialsCreateLinesNonFieldErrorsErrorComponent"] | components["schemas"]["OrdersMaterialsCreateLinesINDEXNonFieldErrorsErrorComponent"] | components["schemas"]["OrdersMaterialsCreateLinesINDEXOrderItemErrorComponent"] | components["schemas"]["OrdersMaterialsCreateLinesINDEXStockItemErrorComponent"] | components["schemas"]["OrdersMaterialsCreateLinesINDEXQuantityErrorComponent"] | components["schemas"]["OrdersMaterialsCreateLinesINDEXRollErrorComponent"];
+        OrdersMaterialsCreateErrorResponse400: components["schemas"]["OrdersMaterialsCreateValidationError"] | components["schemas"]["ParseErrorResponse"];
+        OrdersMaterialsCreateLinesINDEXNonFieldErrorsErrorComponent: {
+            /**
+             * @description * `lines.INDEX.non_field_errors` - lines.INDEX.non_field_errors (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "lines.INDEX.non_field_errors";
+            /**
+             * @description * `invalid` - invalid
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "invalid" | "null" | "required";
+            detail: string;
+        };
+        OrdersMaterialsCreateLinesINDEXOrderItemErrorComponent: {
+            /**
+             * @description * `lines.INDEX.order_item` - lines.INDEX.order_item (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "lines.INDEX.order_item";
+            /**
+             * @description * `does_not_exist` - does_not_exist
+             *     * `incorrect_type` - incorrect_type
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "does_not_exist" | "incorrect_type" | "null" | "required";
+            detail: string;
+        };
+        OrdersMaterialsCreateLinesINDEXQuantityErrorComponent: {
+            /**
+             * @description * `lines.INDEX.quantity` - lines.INDEX.quantity (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "lines.INDEX.quantity";
+            /**
+             * @description * `invalid` - invalid
+             *     * `max_decimal_places` - max_decimal_places
+             *     * `max_digits` - max_digits
+             *     * `max_string_length` - max_string_length
+             *     * `max_whole_digits` - max_whole_digits
+             *     * `min_value` - min_value
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "invalid" | "max_decimal_places" | "max_digits" | "max_string_length" | "max_whole_digits" | "min_value" | "null" | "required";
+            detail: string;
+        };
+        OrdersMaterialsCreateLinesINDEXRollErrorComponent: {
+            /**
+             * @description * `lines.INDEX.roll` - lines.INDEX.roll (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "lines.INDEX.roll";
+            /**
+             * @description * `does_not_exist` - does_not_exist
+             *     * `incorrect_type` - incorrect_type
+             * @enum {string}
+             */
+            code: "does_not_exist" | "incorrect_type";
+            detail: string;
+        };
+        OrdersMaterialsCreateLinesINDEXStockItemErrorComponent: {
+            /**
+             * @description * `lines.INDEX.stock_item` - lines.INDEX.stock_item (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "lines.INDEX.stock_item";
+            /**
+             * @description * `does_not_exist` - does_not_exist
+             *     * `incorrect_type` - incorrect_type
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "does_not_exist" | "incorrect_type" | "null" | "required";
+            detail: string;
+        };
+        OrdersMaterialsCreateLinesNonFieldErrorsErrorComponent: {
+            /**
+             * @description * `lines.non_field_errors` - lines.non_field_errors (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "lines.non_field_errors";
+            /**
+             * @description * `not_a_list` - not_a_list
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "not_a_list" | "null" | "required";
+            detail: string;
+        };
+        OrdersMaterialsCreateNonFieldErrorsErrorComponent: {
+            /**
+             * @description * `non_field_errors` - non_field_errors (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "non_field_errors";
+            /**
+             * @description * `invalid` - invalid
+             *     * `null` - null
+             * @enum {string}
+             */
+            code: "invalid" | "null";
+            detail: string;
+        };
+        OrdersMaterialsCreateValidationError: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "validation_error";
+            errors: components["schemas"]["OrdersMaterialsCreateError"][];
         };
         OrdersPricePreviewCreateAddVatErrorComponent: {
             /**
@@ -8264,7 +8940,7 @@ export interface components {
         };
         PatchedAddOnRequest: {
             name?: string;
-            basis?: components["schemas"]["BasisEnum"];
+            basis?: components["schemas"]["Basis50fEnum"];
             /** Format: decimal */
             rate?: string;
             /**
@@ -8327,9 +9003,22 @@ export interface components {
              */
             min_sqft?: string | null;
             material?: number | null;
+            material_recipes?: components["schemas"]["MediaTypeMaterialRecipeRequest"][];
             description?: string;
             is_active?: boolean;
             sort_order?: number;
+        };
+        PatchedPurchaseRequest: {
+            purchase_no?: string;
+            supplier?: number;
+            /** Format: date */
+            purchase_date?: string;
+            /** Supplier bill no. */
+            bill_no?: string;
+            notes?: string;
+            status?: components["schemas"]["PurchaseStatusEnum"];
+            /** Format: decimal */
+            total_amount?: string;
         };
         PatchedShopSettingsRequest: {
             name?: string;
@@ -8356,6 +9045,13 @@ export interface components {
              * @description Default discount limit for front desk staff (can be overridden per user).
              */
             front_desk_max_discount_percent?: string;
+            /**
+             * @description Automatic deductions use each media type's recipe when an order is confirmed. Manual deductions are entered from Order Details.
+             *
+             *     * `automatic` - Automatic
+             *     * `manual` - Manual
+             */
+            material_deduction_mode?: components["schemas"]["MaterialDeductionModeEnum"];
             /** Format: binary */
             logo?: string;
             /** Format: binary */
@@ -9240,7 +9936,10 @@ export interface components {
             readonly purchase_date_bs: string;
             /** Supplier bill no. */
             bill_no: string;
+            readonly bill_image: string | null;
             notes: string;
+            status: components["schemas"]["PurchaseStatusEnum"];
+            readonly status_label: string;
             /** Format: decimal */
             total_amount: string;
             readonly created_by: components["schemas"]["UserRef"];
@@ -9256,7 +9955,9 @@ export interface components {
             bill_no?: string;
             /** @default  */
             notes?: string;
-            lines: components["schemas"]["PurchaseLineInputRequest"][];
+            lines?: components["schemas"]["PurchaseLineInputRequest"][];
+            /** Format: binary */
+            bill_image?: string | null;
         };
         PurchaseLine: {
             readonly id: number;
@@ -9287,6 +9988,43 @@ export interface components {
             /** Format: decimal */
             roll_length_ft?: string | null;
         };
+        PurchaseLineRequest: {
+            stock_item: number;
+            /** Format: decimal */
+            quantity: string;
+            /** Format: decimal */
+            amount: string;
+            /** Format: decimal */
+            rate: string;
+            roll_count?: number | null;
+            /** Format: decimal */
+            roll_width_ft?: string | null;
+            /** Format: decimal */
+            roll_length_ft?: string | null;
+        };
+        /**
+         * @description * `pending` - Needs item details
+         *     * `itemized` - Itemized
+         * @enum {string}
+         */
+        PurchaseStatusEnum: "pending" | "itemized";
+        PurchasesBillImageRetrieveErrorResponse400: components["schemas"]["ParseErrorResponse"];
+        PurchasesCreateBillImageErrorComponent: {
+            /**
+             * @description * `bill_image` - bill_image (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "bill_image";
+            /**
+             * @description * `empty` - empty
+             *     * `invalid` - invalid
+             *     * `invalid_image` - invalid_image
+             *     * `no_name` - no_name
+             * @enum {string}
+             */
+            code: "empty" | "invalid" | "invalid_image" | "no_name";
+            detail: string;
+        };
         PurchasesCreateBillNoErrorComponent: {
             /**
              * @description * `bill_no` - bill_no (enum property replaced by openapi-typescript)
@@ -9304,8 +10042,22 @@ export interface components {
             code: "invalid" | "max_length" | "null" | "null_characters_not_allowed" | "surrogate_characters_not_allowed";
             detail: string;
         };
-        PurchasesCreateError: components["schemas"]["PurchasesCreateNonFieldErrorsErrorComponent"] | components["schemas"]["PurchasesCreateSupplierErrorComponent"] | components["schemas"]["PurchasesCreatePurchaseDateErrorComponent"] | components["schemas"]["PurchasesCreateBillNoErrorComponent"] | components["schemas"]["PurchasesCreateNotesErrorComponent"] | components["schemas"]["PurchasesCreateLinesNonFieldErrorsErrorComponent"] | components["schemas"]["PurchasesCreateLinesINDEXNonFieldErrorsErrorComponent"] | components["schemas"]["PurchasesCreateLinesINDEXStockItemErrorComponent"] | components["schemas"]["PurchasesCreateLinesINDEXAmountErrorComponent"] | components["schemas"]["PurchasesCreateLinesINDEXQuantityErrorComponent"] | components["schemas"]["PurchasesCreateLinesINDEXRollCountErrorComponent"] | components["schemas"]["PurchasesCreateLinesINDEXRollWidthFtErrorComponent"] | components["schemas"]["PurchasesCreateLinesINDEXRollLengthFtErrorComponent"];
+        PurchasesCreateError: components["schemas"]["PurchasesCreateNonFieldErrorsErrorComponent"] | components["schemas"]["PurchasesCreateSupplierErrorComponent"] | components["schemas"]["PurchasesCreatePurchaseDateErrorComponent"] | components["schemas"]["PurchasesCreateBillNoErrorComponent"] | components["schemas"]["PurchasesCreateNotesErrorComponent"] | components["schemas"]["PurchasesCreateLinesErrorComponent"] | components["schemas"]["PurchasesCreateLinesINDEXNonFieldErrorsErrorComponent"] | components["schemas"]["PurchasesCreateLinesINDEXStockItemErrorComponent"] | components["schemas"]["PurchasesCreateLinesINDEXAmountErrorComponent"] | components["schemas"]["PurchasesCreateLinesINDEXQuantityErrorComponent"] | components["schemas"]["PurchasesCreateLinesINDEXRollCountErrorComponent"] | components["schemas"]["PurchasesCreateLinesINDEXRollWidthFtErrorComponent"] | components["schemas"]["PurchasesCreateLinesINDEXRollLengthFtErrorComponent"] | components["schemas"]["PurchasesCreateBillImageErrorComponent"];
         PurchasesCreateErrorResponse400: components["schemas"]["PurchasesCreateValidationError"] | components["schemas"]["ParseErrorResponse"];
+        PurchasesCreateLinesErrorComponent: {
+            /**
+             * @description * `lines` - lines (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "lines";
+            /**
+             * @description * `not_a_list` - not_a_list
+             *     * `null` - null
+             * @enum {string}
+             */
+            code: "not_a_list" | "null";
+            detail: string;
+        };
         PurchasesCreateLinesINDEXAmountErrorComponent: {
             /**
              * @description * `lines.INDEX.amount` - lines.INDEX.amount (enum property replaced by openapi-typescript)
@@ -9424,21 +10176,6 @@ export interface components {
             code: "does_not_exist" | "incorrect_type" | "null" | "required";
             detail: string;
         };
-        PurchasesCreateLinesNonFieldErrorsErrorComponent: {
-            /**
-             * @description * `lines.non_field_errors` - lines.non_field_errors (enum property replaced by openapi-typescript)
-             * @enum {string}
-             */
-            attr: "lines.non_field_errors";
-            /**
-             * @description * `not_a_list` - not_a_list
-             *     * `null` - null
-             *     * `required` - required
-             * @enum {string}
-             */
-            code: "not_a_list" | "null" | "required";
-            detail: string;
-        };
         PurchasesCreateNonFieldErrorsErrorComponent: {
             /**
              * @description * `non_field_errors` - non_field_errors (enum property replaced by openapi-typescript)
@@ -9533,7 +10270,386 @@ export interface components {
             type: "validation_error";
             errors: components["schemas"]["PurchasesListError"][];
         };
+        PurchasesPartialUpdateBillNoErrorComponent: {
+            /**
+             * @description * `bill_no` - bill_no (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "bill_no";
+            /**
+             * @description * `invalid` - invalid
+             *     * `max_length` - max_length
+             *     * `null` - null
+             *     * `null_characters_not_allowed` - null_characters_not_allowed
+             *     * `surrogate_characters_not_allowed` - surrogate_characters_not_allowed
+             * @enum {string}
+             */
+            code: "invalid" | "max_length" | "null" | "null_characters_not_allowed" | "surrogate_characters_not_allowed";
+            detail: string;
+        };
+        PurchasesPartialUpdateError: components["schemas"]["PurchasesPartialUpdateNonFieldErrorsErrorComponent"] | components["schemas"]["PurchasesPartialUpdatePurchaseNoErrorComponent"] | components["schemas"]["PurchasesPartialUpdateSupplierErrorComponent"] | components["schemas"]["PurchasesPartialUpdatePurchaseDateErrorComponent"] | components["schemas"]["PurchasesPartialUpdateBillNoErrorComponent"] | components["schemas"]["PurchasesPartialUpdateNotesErrorComponent"] | components["schemas"]["PurchasesPartialUpdateStatusErrorComponent"] | components["schemas"]["PurchasesPartialUpdateTotalAmountErrorComponent"];
+        PurchasesPartialUpdateErrorResponse400: components["schemas"]["PurchasesPartialUpdateValidationError"] | components["schemas"]["ParseErrorResponse"];
+        PurchasesPartialUpdateNonFieldErrorsErrorComponent: {
+            /**
+             * @description * `non_field_errors` - non_field_errors (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "non_field_errors";
+            /**
+             * @description * `invalid` - invalid
+             *     * `null` - null
+             * @enum {string}
+             */
+            code: "invalid" | "null";
+            detail: string;
+        };
+        PurchasesPartialUpdateNotesErrorComponent: {
+            /**
+             * @description * `notes` - notes (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "notes";
+            /**
+             * @description * `invalid` - invalid
+             *     * `max_length` - max_length
+             *     * `null` - null
+             *     * `null_characters_not_allowed` - null_characters_not_allowed
+             *     * `surrogate_characters_not_allowed` - surrogate_characters_not_allowed
+             * @enum {string}
+             */
+            code: "invalid" | "max_length" | "null" | "null_characters_not_allowed" | "surrogate_characters_not_allowed";
+            detail: string;
+        };
+        PurchasesPartialUpdatePurchaseDateErrorComponent: {
+            /**
+             * @description * `purchase_date` - purchase_date (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "purchase_date";
+            /**
+             * @description * `datetime` - datetime
+             *     * `invalid` - invalid
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "datetime" | "invalid" | "null" | "required";
+            detail: string;
+        };
+        PurchasesPartialUpdatePurchaseNoErrorComponent: {
+            /**
+             * @description * `purchase_no` - purchase_no (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "purchase_no";
+            /**
+             * @description * `blank` - blank
+             *     * `invalid` - invalid
+             *     * `max_length` - max_length
+             *     * `null` - null
+             *     * `null_characters_not_allowed` - null_characters_not_allowed
+             *     * `required` - required
+             *     * `surrogate_characters_not_allowed` - surrogate_characters_not_allowed
+             * @enum {string}
+             */
+            code: "blank" | "invalid" | "max_length" | "null" | "null_characters_not_allowed" | "required" | "surrogate_characters_not_allowed";
+            detail: string;
+        };
+        PurchasesPartialUpdateStatusErrorComponent: {
+            /**
+             * @description * `status` - status (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "status";
+            /**
+             * @description * `invalid_choice` - invalid_choice
+             *     * `null` - null
+             * @enum {string}
+             */
+            code: "invalid_choice" | "null";
+            detail: string;
+        };
+        PurchasesPartialUpdateSupplierErrorComponent: {
+            /**
+             * @description * `supplier` - supplier (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "supplier";
+            /**
+             * @description * `does_not_exist` - does_not_exist
+             *     * `incorrect_type` - incorrect_type
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "does_not_exist" | "incorrect_type" | "null" | "required";
+            detail: string;
+        };
+        PurchasesPartialUpdateTotalAmountErrorComponent: {
+            /**
+             * @description * `total_amount` - total_amount (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "total_amount";
+            /**
+             * @description * `invalid` - invalid
+             *     * `max_decimal_places` - max_decimal_places
+             *     * `max_digits` - max_digits
+             *     * `max_string_length` - max_string_length
+             *     * `max_whole_digits` - max_whole_digits
+             *     * `null` - null
+             * @enum {string}
+             */
+            code: "invalid" | "max_decimal_places" | "max_digits" | "max_string_length" | "max_whole_digits" | "null";
+            detail: string;
+        };
+        PurchasesPartialUpdateValidationError: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "validation_error";
+            errors: components["schemas"]["PurchasesPartialUpdateError"][];
+        };
         PurchasesRetrieveErrorResponse400: components["schemas"]["ParseErrorResponse"];
+        PurchasesUpdateBillImageErrorComponent: {
+            /**
+             * @description * `bill_image` - bill_image (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "bill_image";
+            /**
+             * @description * `empty` - empty
+             *     * `invalid` - invalid
+             *     * `invalid_image` - invalid_image
+             *     * `no_name` - no_name
+             * @enum {string}
+             */
+            code: "empty" | "invalid" | "invalid_image" | "no_name";
+            detail: string;
+        };
+        PurchasesUpdateBillNoErrorComponent: {
+            /**
+             * @description * `bill_no` - bill_no (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "bill_no";
+            /**
+             * @description * `invalid` - invalid
+             *     * `max_length` - max_length
+             *     * `null` - null
+             *     * `null_characters_not_allowed` - null_characters_not_allowed
+             *     * `surrogate_characters_not_allowed` - surrogate_characters_not_allowed
+             * @enum {string}
+             */
+            code: "invalid" | "max_length" | "null" | "null_characters_not_allowed" | "surrogate_characters_not_allowed";
+            detail: string;
+        };
+        PurchasesUpdateError: components["schemas"]["PurchasesUpdateNonFieldErrorsErrorComponent"] | components["schemas"]["PurchasesUpdateSupplierErrorComponent"] | components["schemas"]["PurchasesUpdatePurchaseDateErrorComponent"] | components["schemas"]["PurchasesUpdateBillNoErrorComponent"] | components["schemas"]["PurchasesUpdateNotesErrorComponent"] | components["schemas"]["PurchasesUpdateLinesErrorComponent"] | components["schemas"]["PurchasesUpdateLinesINDEXNonFieldErrorsErrorComponent"] | components["schemas"]["PurchasesUpdateLinesINDEXStockItemErrorComponent"] | components["schemas"]["PurchasesUpdateLinesINDEXAmountErrorComponent"] | components["schemas"]["PurchasesUpdateLinesINDEXQuantityErrorComponent"] | components["schemas"]["PurchasesUpdateLinesINDEXRollCountErrorComponent"] | components["schemas"]["PurchasesUpdateLinesINDEXRollWidthFtErrorComponent"] | components["schemas"]["PurchasesUpdateLinesINDEXRollLengthFtErrorComponent"] | components["schemas"]["PurchasesUpdateBillImageErrorComponent"];
+        PurchasesUpdateErrorResponse400: components["schemas"]["PurchasesUpdateValidationError"] | components["schemas"]["ParseErrorResponse"];
+        PurchasesUpdateLinesErrorComponent: {
+            /**
+             * @description * `lines` - lines (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "lines";
+            /**
+             * @description * `not_a_list` - not_a_list
+             *     * `null` - null
+             * @enum {string}
+             */
+            code: "not_a_list" | "null";
+            detail: string;
+        };
+        PurchasesUpdateLinesINDEXAmountErrorComponent: {
+            /**
+             * @description * `lines.INDEX.amount` - lines.INDEX.amount (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "lines.INDEX.amount";
+            /**
+             * @description * `invalid` - invalid
+             *     * `max_decimal_places` - max_decimal_places
+             *     * `max_digits` - max_digits
+             *     * `max_string_length` - max_string_length
+             *     * `max_whole_digits` - max_whole_digits
+             *     * `min_value` - min_value
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "invalid" | "max_decimal_places" | "max_digits" | "max_string_length" | "max_whole_digits" | "min_value" | "null" | "required";
+            detail: string;
+        };
+        PurchasesUpdateLinesINDEXNonFieldErrorsErrorComponent: {
+            /**
+             * @description * `lines.INDEX.non_field_errors` - lines.INDEX.non_field_errors (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "lines.INDEX.non_field_errors";
+            /**
+             * @description * `invalid` - invalid
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "invalid" | "null" | "required";
+            detail: string;
+        };
+        PurchasesUpdateLinesINDEXQuantityErrorComponent: {
+            /**
+             * @description * `lines.INDEX.quantity` - lines.INDEX.quantity (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "lines.INDEX.quantity";
+            /**
+             * @description * `invalid` - invalid
+             *     * `max_decimal_places` - max_decimal_places
+             *     * `max_digits` - max_digits
+             *     * `max_string_length` - max_string_length
+             *     * `max_whole_digits` - max_whole_digits
+             * @enum {string}
+             */
+            code: "invalid" | "max_decimal_places" | "max_digits" | "max_string_length" | "max_whole_digits";
+            detail: string;
+        };
+        PurchasesUpdateLinesINDEXRollCountErrorComponent: {
+            /**
+             * @description * `lines.INDEX.roll_count` - lines.INDEX.roll_count (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "lines.INDEX.roll_count";
+            /**
+             * @description * `invalid` - invalid
+             *     * `max_string_length` - max_string_length
+             *     * `max_value` - max_value
+             *     * `min_value` - min_value
+             * @enum {string}
+             */
+            code: "invalid" | "max_string_length" | "max_value" | "min_value";
+            detail: string;
+        };
+        PurchasesUpdateLinesINDEXRollLengthFtErrorComponent: {
+            /**
+             * @description * `lines.INDEX.roll_length_ft` - lines.INDEX.roll_length_ft (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "lines.INDEX.roll_length_ft";
+            /**
+             * @description * `invalid` - invalid
+             *     * `max_decimal_places` - max_decimal_places
+             *     * `max_digits` - max_digits
+             *     * `max_string_length` - max_string_length
+             *     * `max_whole_digits` - max_whole_digits
+             * @enum {string}
+             */
+            code: "invalid" | "max_decimal_places" | "max_digits" | "max_string_length" | "max_whole_digits";
+            detail: string;
+        };
+        PurchasesUpdateLinesINDEXRollWidthFtErrorComponent: {
+            /**
+             * @description * `lines.INDEX.roll_width_ft` - lines.INDEX.roll_width_ft (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "lines.INDEX.roll_width_ft";
+            /**
+             * @description * `invalid` - invalid
+             *     * `max_decimal_places` - max_decimal_places
+             *     * `max_digits` - max_digits
+             *     * `max_string_length` - max_string_length
+             *     * `max_whole_digits` - max_whole_digits
+             * @enum {string}
+             */
+            code: "invalid" | "max_decimal_places" | "max_digits" | "max_string_length" | "max_whole_digits";
+            detail: string;
+        };
+        PurchasesUpdateLinesINDEXStockItemErrorComponent: {
+            /**
+             * @description * `lines.INDEX.stock_item` - lines.INDEX.stock_item (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "lines.INDEX.stock_item";
+            /**
+             * @description * `does_not_exist` - does_not_exist
+             *     * `incorrect_type` - incorrect_type
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "does_not_exist" | "incorrect_type" | "null" | "required";
+            detail: string;
+        };
+        PurchasesUpdateNonFieldErrorsErrorComponent: {
+            /**
+             * @description * `non_field_errors` - non_field_errors (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "non_field_errors";
+            /**
+             * @description * `invalid` - invalid
+             *     * `null` - null
+             * @enum {string}
+             */
+            code: "invalid" | "null";
+            detail: string;
+        };
+        PurchasesUpdateNotesErrorComponent: {
+            /**
+             * @description * `notes` - notes (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "notes";
+            /**
+             * @description * `invalid` - invalid
+             *     * `max_length` - max_length
+             *     * `null` - null
+             *     * `null_characters_not_allowed` - null_characters_not_allowed
+             *     * `surrogate_characters_not_allowed` - surrogate_characters_not_allowed
+             * @enum {string}
+             */
+            code: "invalid" | "max_length" | "null" | "null_characters_not_allowed" | "surrogate_characters_not_allowed";
+            detail: string;
+        };
+        PurchasesUpdatePurchaseDateErrorComponent: {
+            /**
+             * @description * `purchase_date` - purchase_date (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "purchase_date";
+            /**
+             * @description * `datetime` - datetime
+             *     * `invalid` - invalid
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "datetime" | "invalid" | "null" | "required";
+            detail: string;
+        };
+        PurchasesUpdateSupplierErrorComponent: {
+            /**
+             * @description * `supplier` - supplier (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "supplier";
+            /**
+             * @description * `does_not_exist` - does_not_exist
+             *     * `incorrect_type` - incorrect_type
+             *     * `null` - null
+             *     * `required` - required
+             * @enum {string}
+             */
+            code: "does_not_exist" | "incorrect_type" | "null" | "required";
+            detail: string;
+        };
+        PurchasesUpdateValidationError: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "validation_error";
+            errors: components["schemas"]["PurchasesUpdateError"][];
+        };
         QuantityReasonRequest: {
             /** Format: decimal */
             quantity: string;
@@ -9965,7 +11081,7 @@ export interface components {
             code: "invalid" | "max_length" | "null" | "null_characters_not_allowed" | "surrogate_characters_not_allowed";
             detail: string;
         };
-        SettingsShopPartialUpdateError: components["schemas"]["SettingsShopPartialUpdateNonFieldErrorsErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateNameErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateTaglineErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateAddressErrorComponent"] | components["schemas"]["SettingsShopPartialUpdatePhoneErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateEmailErrorComponent"] | components["schemas"]["SettingsShopPartialUpdatePanVatNumberErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateIsVatRegisteredErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateVatRateErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateDefaultMinSqftErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateRoundTotalToRupeeErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateFrontDeskMaxDiscountPercentErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateLogoErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateStampImageErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateSignatureImageErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateRemoveLogoErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateRemoveStampImageErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateRemoveSignatureImageErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateInvoiceFooterNoteErrorComponent"] | components["schemas"]["SettingsShopPartialUpdatePaymentInfoErrorComponent"] | components["schemas"]["SettingsShopPartialUpdatePrintColorErrorComponent"] | components["schemas"]["SettingsShopPartialUpdatePrintTextSizeErrorComponent"] | components["schemas"]["SettingsShopPartialUpdatePrintHeaderErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateTrackProductionErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateQuotationValidityDaysErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateQuotationTermsErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateOrderNumberPatternErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateJobNumberPatternErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateInvoiceNumberPatternErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateReceiptNumberPatternErrorComponent"] | components["schemas"]["SettingsShopPartialUpdatePurchaseNumberPatternErrorComponent"];
+        SettingsShopPartialUpdateError: components["schemas"]["SettingsShopPartialUpdateNonFieldErrorsErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateNameErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateTaglineErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateAddressErrorComponent"] | components["schemas"]["SettingsShopPartialUpdatePhoneErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateEmailErrorComponent"] | components["schemas"]["SettingsShopPartialUpdatePanVatNumberErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateIsVatRegisteredErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateVatRateErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateDefaultMinSqftErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateRoundTotalToRupeeErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateFrontDeskMaxDiscountPercentErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateMaterialDeductionModeErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateLogoErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateStampImageErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateSignatureImageErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateRemoveLogoErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateRemoveStampImageErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateRemoveSignatureImageErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateInvoiceFooterNoteErrorComponent"] | components["schemas"]["SettingsShopPartialUpdatePaymentInfoErrorComponent"] | components["schemas"]["SettingsShopPartialUpdatePrintColorErrorComponent"] | components["schemas"]["SettingsShopPartialUpdatePrintTextSizeErrorComponent"] | components["schemas"]["SettingsShopPartialUpdatePrintHeaderErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateTrackProductionErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateQuotationValidityDaysErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateQuotationTermsErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateOrderNumberPatternErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateJobNumberPatternErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateInvoiceNumberPatternErrorComponent"] | components["schemas"]["SettingsShopPartialUpdateReceiptNumberPatternErrorComponent"] | components["schemas"]["SettingsShopPartialUpdatePurchaseNumberPatternErrorComponent"];
         SettingsShopPartialUpdateErrorResponse400: components["schemas"]["SettingsShopPartialUpdateValidationError"] | components["schemas"]["ParseErrorResponse"];
         SettingsShopPartialUpdateFrontDeskMaxDiscountPercentErrorComponent: {
             /**
@@ -10070,6 +11186,20 @@ export interface components {
              * @enum {string}
              */
             code: "empty" | "invalid" | "invalid_image" | "max_length" | "no_name" | "null";
+            detail: string;
+        };
+        SettingsShopPartialUpdateMaterialDeductionModeErrorComponent: {
+            /**
+             * @description * `material_deduction_mode` - material_deduction_mode (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "material_deduction_mode";
+            /**
+             * @description * `invalid_choice` - invalid_choice
+             *     * `null` - null
+             * @enum {string}
+             */
+            code: "invalid_choice" | "null";
             detail: string;
         };
         SettingsShopPartialUpdateNameErrorComponent: {
@@ -10465,6 +11595,13 @@ export interface components {
              * @description Default discount limit for front desk staff (can be overridden per user).
              */
             front_desk_max_discount_percent: string;
+            /**
+             * @description Automatic deductions use each media type's recipe when an order is confirmed. Manual deductions are entered from Order Details.
+             *
+             *     * `automatic` - Automatic
+             *     * `manual` - Manual
+             */
+            material_deduction_mode: components["schemas"]["MaterialDeductionModeEnum"];
             /** Format: uri */
             logo: string | null;
             /** Format: uri */
@@ -12251,6 +13388,8 @@ export interface components {
             roll_balance_after: string | null;
             job: number | null;
             readonly job_no: string;
+            readonly order_no: string;
+            readonly order_item_line_no: number;
             reason: string;
             readonly created_by: components["schemas"]["UserRef"];
             /** Format: date-time */
@@ -12296,7 +13435,7 @@ export interface components {
             code: "invalid";
             detail: string;
         };
-        StockMovementsListError: components["schemas"]["StockMovementsListStockItemErrorComponent"] | components["schemas"]["StockMovementsListRollErrorComponent"] | components["schemas"]["StockMovementsListMovementTypeErrorComponent"] | components["schemas"]["StockMovementsListJobErrorComponent"] | components["schemas"]["StockMovementsListCreatedByErrorComponent"] | components["schemas"]["StockMovementsListDateFromErrorComponent"] | components["schemas"]["StockMovementsListDateToErrorComponent"];
+        StockMovementsListError: components["schemas"]["StockMovementsListStockItemErrorComponent"] | components["schemas"]["StockMovementsListRollErrorComponent"] | components["schemas"]["StockMovementsListMovementTypeErrorComponent"] | components["schemas"]["StockMovementsListJobErrorComponent"] | components["schemas"]["StockMovementsListOrderErrorComponent"] | components["schemas"]["StockMovementsListCreatedByErrorComponent"] | components["schemas"]["StockMovementsListDateFromErrorComponent"] | components["schemas"]["StockMovementsListDateToErrorComponent"];
         StockMovementsListErrorResponse400: components["schemas"]["StockMovementsListValidationError"] | components["schemas"]["ParseErrorResponse"];
         StockMovementsListJobErrorComponent: {
             /**
@@ -12322,6 +13461,20 @@ export interface components {
              * @enum {string}
              */
             code: "invalid_choice";
+            detail: string;
+        };
+        StockMovementsListOrderErrorComponent: {
+            /**
+             * @description * `order` - order (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            attr: "order";
+            /**
+             * @description * `invalid` - invalid
+             *     * `max_value` - max_value
+             * @enum {string}
+             */
+            code: "invalid" | "max_value";
             detail: string;
         };
         StockMovementsListRollErrorComponent: {
@@ -12361,12 +13514,13 @@ export interface components {
         /**
          * @description * `sqft` - sq ft
          *     * `litre` - litre
+         *     * `kg` - kg
          *     * `box` - box
          *     * `rft` - running ft
          *     * `pcs` - piece
          * @enum {string}
          */
-        StockUnitEnum: "sqft" | "litre" | "box" | "rft" | "pcs";
+        StockUnitEnum: "sqft" | "litre" | "kg" | "box" | "rft" | "pcs";
         Supplier: {
             readonly id: number;
             name: string;
@@ -15706,6 +16860,99 @@ export interface operations {
             };
         };
     };
+    customers_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this customer. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomersDestroyErrorResponse400"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse401"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse403"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse404"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse405"];
+                };
+            };
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse406"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse415"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse429"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse500"];
+                };
+            };
+        };
+    };
     customers_partial_update: {
         parameters: {
             query?: never;
@@ -15838,6 +17085,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomersAdjustBalanceCreateErrorResponse400"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse401"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse403"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse404"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse405"];
+                };
+            };
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse406"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse415"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse429"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse500"];
+                };
+            };
+        };
+    };
+    customers_merge_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this customer. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerMergeInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CustomerMergeInputRequest"];
+                "multipart/form-data": components["schemas"]["CustomerMergeInputRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerMergeResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomersMergeCreateErrorResponse400"];
                 };
             };
             401: {
@@ -16422,6 +17769,191 @@ export interface operations {
             };
         };
     };
+    customers_usage_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this customer. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerUsage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomersUsageRetrieveErrorResponse400"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse401"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse403"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse404"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse405"];
+                };
+            };
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse406"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse415"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse429"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse500"];
+                };
+            };
+        };
+    };
+    customers_duplicates_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateGroup"][];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomersDuplicatesListErrorResponse400"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse401"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse403"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse404"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse405"];
+                };
+            };
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse406"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse415"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse429"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse500"];
+                };
+            };
+        };
+    };
     dashboard_retrieve: {
         parameters: {
             query?: never;
@@ -16447,6 +17979,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardRetrieveErrorResponse400"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse401"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse403"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse404"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse405"];
+                };
+            };
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse406"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse415"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse429"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse500"];
+                };
+            };
+        };
+    };
+    dashboard_trend_retrieve: {
+        parameters: {
+            query?: {
+                period?: "months" | "weeks" | "year";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardTrendRetrieveErrorResponse400"];
                 };
             };
             401: {
@@ -18985,6 +20612,99 @@ export interface operations {
             };
         };
     };
+    nav_counts_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NavCountsRetrieveErrorResponse400"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse401"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse403"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse404"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse405"];
+                };
+            };
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse406"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse415"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse429"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse500"];
+                };
+            };
+        };
+    };
     orders_list: {
         parameters: {
             query?: {
@@ -19914,6 +21634,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrdersJobTicketsPdfRetrieveErrorResponse400"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse401"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse403"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse404"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse405"];
+                };
+            };
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse406"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse415"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse429"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse500"];
+                };
+            };
+        };
+    };
+    orders_materials_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this order. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderMaterialsWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrderMaterialsWriteRequest"];
+                "multipart/form-data": components["schemas"]["OrderMaterialsWriteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDetail"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrdersMaterialsCreateErrorResponse400"];
                 };
             };
             401: {
@@ -20988,8 +22808,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PurchaseInputRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["PurchaseInputRequest"];
                 "multipart/form-data": components["schemas"]["PurchaseInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseInputRequest"];
             };
         };
         responses: {
@@ -21101,6 +22921,300 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchasesRetrieveErrorResponse400"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse401"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse403"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse404"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse405"];
+                };
+            };
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse406"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse415"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse429"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse500"];
+                };
+            };
+        };
+    };
+    purchases_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this purchase. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseInputRequest"];
+                "multipart/form-data": components["schemas"]["PurchaseInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseInputRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Purchase"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasesUpdateErrorResponse400"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse401"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse403"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse404"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse405"];
+                };
+            };
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse406"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse415"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse429"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse500"];
+                };
+            };
+        };
+    };
+    purchases_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this purchase. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPurchaseRequest"];
+                "multipart/form-data": components["schemas"]["PatchedPurchaseRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPurchaseRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Purchase"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasesPartialUpdateErrorResponse400"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse401"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse403"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse404"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse405"];
+                };
+            };
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse406"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse415"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse429"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse500"];
+                };
+            };
+        };
+    };
+    purchases_bill_image_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this purchase. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasesBillImageRetrieveErrorResponse400"];
                 };
             };
             401: {
@@ -24490,6 +26604,7 @@ export interface operations {
                  *     * `adjustment` - Adjustment
                  */
                 movement_type?: "adjustment" | "consumption" | "opening" | "purchase" | "wastage";
+                order?: number;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description A page number within the paginated result set. */

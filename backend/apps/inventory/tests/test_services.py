@@ -31,6 +31,118 @@ def test_purchase_creates_rolls_and_movements(star_flex_rolls, star_flex_stock):
     assert purchase_line.rate == D("9.0000")  # Rs 9,000 / 1,000 sq ft
 
 
+def test_purchase_accepts_fractional_non_roll_quantities(owner, supplier):
+    ink = StockItem.objects.create(name="Ink", kind=StockKind.INK, unit=StockUnit.LITRE)
+    purchase = services.receive_purchase(
+        user=owner,
+        supplier=supplier,
+        purchase_date=__import__("datetime").date.today(),
+        lines=[{"stock_item": ink, "quantity": D("1.25"), "amount": D("500")}],
+    )
+    ink.refresh_from_db()
+    line = purchase.lines.get()
+    assert line.quantity == D("1.25")
+    assert ink.on_hand == D("1.25")
+
+
+def test_purchase_edit_replaces_only_unchanged_rolls(
+    star_flex_rolls, star_flex_stock, owner, supplier
+):
+    purchase = star_flex_rolls[0].purchase_line.purchase
+    old_large_roll = star_flex_rolls[0]
+    lines = [
+        {
+            "stock_item": star_flex_stock,
+            "roll_count": 1,
+            "roll_width_ft": D("8"),
+            "roll_length_ft": D("100"),
+            "amount": D("8000"),
+        },
+        {
+            "stock_item": star_flex_stock,
+            "roll_count": 1,
+            "roll_width_ft": D("5"),
+            "roll_length_ft": D("50"),
+            "amount": D("2250"),
+        },
+    ]
+
+    updated = services.update_purchase(
+        user=owner,
+        purchase=purchase,
+        supplier=supplier,
+        purchase_date=purchase.purchase_date,
+        lines=lines,
+        bill_no="CORRECTED",
+    )
+
+    old_large_roll.refresh_from_db()
+    star_flex_stock.refresh_from_db()
+    assert old_large_roll.remaining_sqft == D("0.00")
+    assert old_large_roll.status == RollStatus.FINISHED
+    assert star_flex_stock.on_hand == D("1050.00")
+    assert updated.total_amount == D("10250.00")
+    assert updated.lines.filter(is_reversed=False).count() == 2
+    assert updated.lines.filter(is_reversed=True).count() == 1
+
+
+def test_purchase_edit_rejects_rolls_that_have_been_used(
+    star_flex_rolls, star_flex_stock, owner, supplier
+):
+    purchase = star_flex_rolls[0].purchase_line.purchase
+    used_roll = star_flex_rolls[0]
+    services.record_wastage(
+        user=owner, stock_item=star_flex_stock, roll=used_roll, quantity=D("1"), reason="Test"
+    )
+    with pytest.raises(BusinessError, match="cannot be changed"):
+        services.update_purchase(
+            user=owner,
+            purchase=purchase,
+            supplier=supplier,
+            purchase_date=purchase.purchase_date,
+            lines=[
+                {
+                    "stock_item": star_flex_stock,
+                    "roll_count": 1,
+                    "roll_width_ft": D("8"),
+                    "roll_length_ft": D("100"),
+                    "amount": D("8000"),
+                },
+                {
+                    "stock_item": star_flex_stock,
+                    "roll_count": 1,
+                    "roll_width_ft": D("5"),
+                    "roll_length_ft": D("50"),
+                    "amount": D("2250"),
+                },
+            ],
+        )
+
+
+def test_purchase_editing_amount_does_not_change_stock(owner, supplier):
+    ink = StockItem.objects.create(name="Ink", kind=StockKind.INK, unit=StockUnit.LITRE)
+    purchase = services.receive_purchase(
+        user=owner,
+        supplier=supplier,
+        purchase_date=__import__("datetime").date.today(),
+        lines=[{"stock_item": ink, "quantity": D("5"), "amount": D("500")}],
+    )
+    initial_movements = ink.movements.count()
+
+    updated = services.update_purchase(
+        user=owner,
+        purchase=purchase,
+        supplier=supplier,
+        purchase_date=purchase.purchase_date,
+        lines=[{"stock_item": ink, "quantity": D("5"), "amount": D("550")}],
+    )
+
+    ink.refresh_from_db()
+    assert ink.on_hand == D("5.00")
+    assert ink.movements.count() == initial_movements
+    assert updated.lines.get(is_reversed=False).amount == D("550.00")
+
+
 def test_movements_are_append_only(star_flex_rolls, star_flex_stock):
     movement = star_flex_stock.movements.first()
     movement.reason = "edited"

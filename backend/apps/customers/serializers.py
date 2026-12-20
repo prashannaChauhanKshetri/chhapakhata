@@ -171,3 +171,45 @@ class StatementSerializer(serializers.Serializer):
     aging = StatementAgingSerializer(
         allow_null=True, help_text="How old the closing due is (oldest invoices paid first)."
     )
+
+
+class CustomerRecordCountsSerializer(serializers.Serializer):
+    orders = serializers.IntegerField()
+    invoices = serializers.IntegerField()
+    payments = serializers.IntegerField()
+    ledger_entries = serializers.IntegerField()
+
+
+class CustomerUsageSerializer(CustomerRecordCountsSerializer):
+    """What belongs to a customer: a customer with none of these can be deleted."""
+
+    can_delete = serializers.BooleanField()
+
+
+class CustomerMergeInputSerializer(serializers.Serializer):
+    duplicate = serializers.PrimaryKeyRelatedField(
+        queryset=Customer.objects.all(),
+        help_text="The customer to merge into this one; it is removed afterwards.",
+    )
+
+
+class CustomerMergeResultSerializer(serializers.Serializer):
+    customer = CustomerSerializer()
+    moved = CustomerRecordCountsSerializer(help_text="How many records moved across.")
+
+
+class DuplicateCustomerSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    phone = serializers.CharField()
+    address = serializers.CharField()
+    is_active = serializers.BooleanField()
+    orders_count = serializers.IntegerField()
+    entries_count = serializers.IntegerField()
+    balance = serializers.DecimalField(max_digits=14, decimal_places=2, source="ledger_balance")
+    created_at_bs = BSDateField(source="created_at")
+
+
+class DuplicateGroupSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    customers = DuplicateCustomerSerializer(many=True)

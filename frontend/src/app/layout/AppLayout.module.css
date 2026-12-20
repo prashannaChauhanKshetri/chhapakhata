@@ -6,10 +6,16 @@
   padding-right: env(safe-area-inset-right, 0px);
 }
 
+.shopName {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 220px;
+}
+
 .navbar {
   background: var(--ck-sidebar);
-  border-right: none;
-  color: #e2e8f0;
+  border-right: 1px solid var(--ck-border);
+  color: var(--ck-text);
   padding-left: env(safe-area-inset-left, 0px);
 }
 
@@ -19,7 +25,7 @@
   text-decoration: none;
 
   &:focus-visible {
-    outline: 2px solid var(--mantine-color-slate-4);
+    outline: 2px solid var(--mantine-color-orange-6);
     outline-offset: 4px;
   }
 }
@@ -27,21 +33,19 @@
 .sectionLabel {
   padding: 0 var(--mantine-spacing-sm);
   margin-bottom: 2px;
-  color: var(--mantine-color-slate-4);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--ck-text-muted);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 500;
 }
 
 .link {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 38px;
+  height: 32px;
   padding: 0 var(--mantine-spacing-sm);
   border-radius: var(--mantine-radius-md);
-  color: #cbd5e1;
+  color: var(--ck-text-strong);
   font-size: var(--mantine-font-size-sm);
   font-weight: 500;
   text-decoration: none;
@@ -49,27 +53,66 @@
     background-color 120ms ease,
     color 120ms ease;
 
+  & svg {
+    color: var(--ck-text-muted);
+    flex-shrink: 0;
+  }
+
   &:hover {
-    background: rgba(148, 163, 184, 0.12);
-    color: #f8fafc;
+    background: var(--ck-subtle);
+    color: var(--ck-text);
   }
 
   &:focus-visible {
-    outline: 2px solid #94a3b8;
+    outline: 2px solid var(--mantine-color-orange-6);
     outline-offset: 1px;
   }
 }
 
 .linkActive {
-  background: #1e293b;
-  color: #f8fafc;
-  box-shadow: inset 3px 0 0 var(--mantine-color-orange-5);
+  background: var(--ck-accent-wash);
+  color: var(--mantine-color-orange-8);
+
+  & svg {
+    color: var(--mantine-color-orange-7);
+  }
+
+  &:hover {
+    background: var(--mantine-color-orange-1);
+    color: var(--mantine-color-orange-9);
+  }
+}
+
+.linkLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ck-subtle);
+  color: var(--ck-text-strong);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.linkActive .count {
+  background: var(--mantine-color-orange-7);
+  color: #fff;
 }
 
 .navFooter {
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  border-top: 1px solid var(--ck-border);
   /* Above the iPhone home bar when installed on the Home Screen. */
-  padding-bottom: calc(var(--mantine-spacing-md) + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(var(--mantine-spacing-sm) + env(safe-area-inset-bottom, 0px)) !important;
 }
 
 .userButton {
@@ -77,7 +120,7 @@
   border-radius: var(--mantine-radius-md);
 
   &:hover {
-    background: var(--ck-bg);
+    background: var(--ck-subtle);
   }
 }
 
@@ -89,7 +132,7 @@
 .content {
   max-width: 1440px;
   margin: 0 auto;
-  padding: var(--mantine-spacing-lg) var(--ck-gutter)
+  padding: var(--mantine-spacing-xl) var(--ck-gutter)
     calc(var(--mantine-spacing-xl) + env(safe-area-inset-bottom, 0px));
 }
 
@@ -97,4 +140,12 @@
   padding: 6px var(--ck-gutter);
   background: var(--mantine-color-amber-1);
   color: var(--mantine-color-amber-9);
+}
+
+/* Logo row: the same height as the top bar beside it. */
+.brandRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
 }
