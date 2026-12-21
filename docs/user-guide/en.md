@@ -295,6 +295,7 @@ Customer → **⋯ → Delete customer**. Only a customer with no orders, bills 
 3. Save. Stock goes up immediately, and the purchase is kept in the list.
 4. To save the bill photo first, choose **Save bill photo only; add item details later**. The purchase stays pending and does not change stock. Edit it from the Purchases list to add its items later.
 5. Edit a purchase from the list to correct its details or item lines. Stock corrections are recorded; a reduction that would make stock negative is blocked, and used or adjusted rolls cannot be changed from the purchase.
+6. Delete a purchase from the list to cancel it. The bill and audit history stay; stock is reversed only when the purchased quantities are still available and the rolls are unused. If stock has already been used, correct the purchase instead.
 
 ---
 

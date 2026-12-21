@@ -5,7 +5,8 @@ import pytest
 
 from apps.billing import services as billing
 from apps.core.dates import local_today
-from apps.inventory.models import StockItem
+from apps.inventory import services as inventory
+from apps.inventory.models import StockItem, StockKind, StockUnit
 from apps.reports.insights import insights
 
 pytestmark = pytest.mark.django_db
@@ -108,3 +109,26 @@ def test_stock_value_uses_latest_purchase_rate(star_flex_rolls):
     assert float(value["total"]) > 0
     assert value["by_kind"][0]["kind"] == "roll_media"
     assert value["by_kind"][0]["label"] == "Roll media (flex, vinyl)"
+
+
+def test_stock_value_ignores_cancelled_purchase_rate(owner, supplier):
+    from apps.reports.dashboard import stock_value
+
+    ink = StockItem.objects.create(name="Ink", kind=StockKind.INK, unit=StockUnit.LITRE)
+    today = local_today()
+    inventory.receive_purchase(
+        user=owner,
+        supplier=supplier,
+        purchase_date=today - dt.timedelta(days=1),
+        lines=[{"stock_item": ink, "quantity": D("1"), "amount": D("100")}],
+    )
+    latest = inventory.receive_purchase(
+        user=owner,
+        supplier=supplier,
+        purchase_date=today,
+        lines=[{"stock_item": ink, "quantity": D("1"), "amount": D("200")}],
+    )
+
+    inventory.cancel_purchase(user=owner, purchase=latest)
+
+    assert stock_value()["total"] == "100.00"

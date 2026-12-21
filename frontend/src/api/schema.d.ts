@@ -1106,7 +1106,8 @@ export interface paths {
         /** @description Stock received from suppliers. */
         put: operations["purchases_update"];
         post?: never;
-        delete?: never;
+        /** @description Cancels the purchase while preserving its record and stock ledger. Cancellation is rejected if stock has already been used. */
+        delete: operations["purchases_destroy"];
         options?: never;
         head?: never;
         /** @description Stock received from suppliers. */
@@ -10005,9 +10006,10 @@ export interface components {
         /**
          * @description * `pending` - Needs item details
          *     * `itemized` - Itemized
+         *     * `cancelled` - Cancelled
          * @enum {string}
          */
-        PurchaseStatusEnum: "pending" | "itemized";
+        PurchaseStatusEnum: "pending" | "itemized" | "cancelled";
         PurchasesBillImageRetrieveErrorResponse400: components["schemas"]["ParseErrorResponse"];
         PurchasesCreateBillImageErrorComponent: {
             /**
@@ -10247,6 +10249,7 @@ export interface components {
             type: "validation_error";
             errors: components["schemas"]["PurchasesCreateError"][];
         };
+        PurchasesDestroyErrorResponse400: components["schemas"]["ParseErrorResponse"];
         PurchasesListError: components["schemas"]["PurchasesListSupplierErrorComponent"];
         PurchasesListErrorResponse400: components["schemas"]["PurchasesListValidationError"] | components["schemas"]["ParseErrorResponse"];
         PurchasesListSupplierErrorComponent: {
@@ -23021,6 +23024,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchasesUpdateErrorResponse400"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse401"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse403"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse404"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse405"];
+                };
+            };
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse406"];
+                };
+            };
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse415"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse429"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse500"];
+                };
+            };
+        };
+    };
+    purchases_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this purchase. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasesDestroyErrorResponse400"];
                 };
             };
             401: {

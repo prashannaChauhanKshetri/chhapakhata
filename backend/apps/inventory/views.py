@@ -18,7 +18,16 @@ from apps.core.exceptions import BusinessError
 from apps.core.permissions import Perm
 
 from . import services
-from .models import Purchase, PurchaseLine, Roll, RollStatus, StockItem, StockMovement, Supplier
+from .models import (
+    Purchase,
+    PurchaseLine,
+    PurchaseStatus,
+    Roll,
+    RollStatus,
+    StockItem,
+    StockMovement,
+    Supplier,
+)
 from .serializers import (
     AdjustStockSerializer,
     FinishRollSerializer,
@@ -196,6 +205,7 @@ class PurchaseViewSet(
     mixins.RetrieveModelMixin,
     mixins.CreateModelMixin,
     mixins.UpdateModelMixin,
+    mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
     """Stock received from suppliers."""
@@ -242,6 +252,8 @@ class PurchaseViewSet(
     @transaction.atomic
     def update(self, request, *args, **kwargs):
         purchase = self.get_object()
+        if purchase.status == PurchaseStatus.CANCELLED:
+            raise BusinessError({"purchase": ["A cancelled purchase cannot be edited."]})
         serializer = PurchaseInputSerializer(data=request.data, instance=purchase)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -259,6 +271,19 @@ class PurchaseViewSet(
             purchase.bill_image = data["bill_image"]
             purchase.save(update_fields=["bill_image", "updated_at"])
         return Response(PurchaseSerializer(self.get_queryset().get(pk=purchase.pk)).data)
+
+    @extend_schema(
+        description=(
+            "Cancels the purchase while preserving its record and stock ledger. "
+            "Cancellation is rejected if stock has already been used."
+        ),
+        responses={204: None},
+    )
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        purchase = self.get_object()
+        services.cancel_purchase(user=request.user, purchase=purchase, request=request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(responses={(200, "image/*"): bytes})
     @action(detail=True, methods=["get"], url_path="bill-image")

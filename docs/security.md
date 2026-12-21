@@ -92,6 +92,7 @@ Set by Caddy on the live site (`deploy/Caddyfile.public`):
 | `Referrer-Policy` | `same-origin` | order/customer ids leaking in links |
 | `Permissions-Policy` | camera, mic, location off | misuse of the device |
 | `/media/private/*` | 404 from Caddy | logos, stamps and signatures only through the signed-in app |
+| `/django-admin/` | 404 from Caddy | Django admin is not exposed on shop domains |
 | Caddy admin API | off | reconfiguring the proxy |
 
 The CSP was checked on 22 screens in Chrome and iPhone Safari (including opening

@@ -143,6 +143,88 @@ def test_purchase_editing_amount_does_not_change_stock(owner, supplier):
     assert updated.lines.get(is_reversed=False).amount == D("550.00")
 
 
+def test_cancelling_purchase_reverses_stock_and_keeps_purchase_history(owner, supplier):
+    ink = StockItem.objects.create(name="Ink", kind=StockKind.INK, unit=StockUnit.LITRE)
+    purchase = services.receive_purchase(
+        user=owner,
+        supplier=supplier,
+        purchase_date=__import__("datetime").date.today(),
+        lines=[{"stock_item": ink, "quantity": D("5"), "amount": D("500")}],
+    )
+    line = purchase.lines.get()
+    initial_movements = ink.movements.count()
+
+    cancelled = services.cancel_purchase(user=owner, purchase=purchase)
+
+    ink.refresh_from_db()
+    line.refresh_from_db()
+    assert cancelled.status == "cancelled"
+    assert purchase.pk is not None
+    assert line.is_reversed is False
+    assert ink.on_hand == D("0.00")
+    assert ink.movements.count() == initial_movements + 1
+    reversal = ink.movements.latest("id")
+    assert reversal.movement_type == MovementType.ADJUSTMENT
+    assert reversal.quantity == D("-5.00")
+    assert reversal.purchase_line == line
+
+    services.cancel_purchase(user=owner, purchase=purchase)
+    assert ink.movements.count() == initial_movements + 1
+
+
+def test_cancelling_purchase_is_blocked_when_stock_was_used(owner, supplier):
+    ink = StockItem.objects.create(name="Ink", kind=StockKind.INK, unit=StockUnit.LITRE)
+    purchase = services.receive_purchase(
+        user=owner,
+        supplier=supplier,
+        purchase_date=__import__("datetime").date.today(),
+        lines=[{"stock_item": ink, "quantity": D("5"), "amount": D("500")}],
+    )
+    services.record_usage(user=owner, stock_item=ink, quantity=D("2.50"))
+    movement_count = ink.movements.count()
+
+    with pytest.raises(BusinessError, match="already been used"):
+        services.cancel_purchase(user=owner, purchase=purchase)
+
+    ink.refresh_from_db()
+    purchase.refresh_from_db()
+    assert ink.on_hand == D("2.50")
+    assert ink.movements.count() == movement_count
+    assert purchase.status == "itemized"
+
+
+def test_cancelling_purchase_reverses_unused_rolls(star_flex_rolls, star_flex_stock, owner):
+    purchase = star_flex_rolls[0].purchase_line.purchase
+
+    services.cancel_purchase(user=owner, purchase=purchase)
+
+    star_flex_stock.refresh_from_db()
+    for roll in star_flex_rolls:
+        roll.refresh_from_db()
+    assert star_flex_stock.on_hand == D("0.00")
+    assert all(roll.remaining_sqft == D("0.00") for roll in star_flex_rolls)
+    assert all(roll.status == RollStatus.FINISHED for roll in star_flex_rolls)
+
+
+def test_cancelling_purchase_is_blocked_when_roll_was_used(star_flex_rolls, star_flex_stock, owner):
+    purchase = star_flex_rolls[0].purchase_line.purchase
+    services.record_wastage(
+        user=owner,
+        stock_item=star_flex_stock,
+        roll=star_flex_rolls[0],
+        quantity=D("1"),
+        reason="Test",
+    )
+
+    with pytest.raises(BusinessError, match="have been used or adjusted"):
+        services.cancel_purchase(user=owner, purchase=purchase)
+
+    purchase.refresh_from_db()
+    star_flex_stock.refresh_from_db()
+    assert purchase.status == "itemized"
+    assert star_flex_stock.on_hand == D("1249.00")
+
+
 def test_movements_are_append_only(star_flex_rolls, star_flex_stock):
     movement = star_flex_stock.movements.first()
     movement.reason = "edited"
