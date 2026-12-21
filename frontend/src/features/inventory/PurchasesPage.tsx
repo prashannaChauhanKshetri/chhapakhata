@@ -1,11 +1,28 @@
-import { ActionIcon, Button, Card, Group, Stack, Text, TextInput, Tooltip } from '@mantine/core';
-import { IconEdit, IconPhoto, IconSearch, IconTruckDelivery } from '@tabler/icons-react';
+import {
+  ActionIcon,
+  Button,
+  Card,
+  Group,
+  Stack,
+  Text,
+  TextInput,
+  Tooltip,
+} from '@mantine/core';
+import { modals } from '@mantine/modals';
+import {
+  IconEdit,
+  IconPhoto,
+  IconSearch,
+  IconTrash,
+  IconTruckDelivery,
+} from '@tabler/icons-react';
 import { useMediaQuery } from '@mantine/hooks';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DataTable } from '@/components/DataTable';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import { api, unwrap } from '@/api/client';
 import { apiGet } from '@/api/http';
 import { openFile } from '@/api/files';
 import type { Paginated, Purchase } from '@/api/types';
@@ -13,7 +30,7 @@ import { DualDate } from '@/components/DualDate';
 import { Money } from '@/components/Money';
 import { PageHeader } from '@/components/PageHeader';
 import { QueryError } from '@/components/QueryError';
-import { notifyError } from '@/lib/forms';
+import { notifyError, notifySuccess } from '@/lib/forms';
 import { formatQty } from '@/lib/format';
 import { PAGE_SIZE, useListState } from '@/lib/useListState';
 
@@ -21,6 +38,7 @@ import { PurchasesOverview } from './PurchasesOverview';
 
 export default function PurchasesPage() {
   const { t } = useTranslation();
+  const client = useQueryClient();
   // On phones the list comes first; the figures and charts are for a wider screen.
   const wide = useMediaQuery('(min-width: 48em)');
   const list = useListState([] as const, '-purchase_date');
@@ -29,6 +47,35 @@ export default function PurchasesPage() {
     queryFn: () => apiGet<Paginated<Purchase>>('/api/v1/purchases/', list.query),
     placeholderData: (previous) => previous,
   });
+
+  const confirmDelete = (purchase: Purchase) =>
+    modals.openConfirmModal({
+      title: t('Delete purchase {{no}}?', { no: purchase.purchase_no }),
+      children: (
+        <Text size="sm">
+          {t(
+            'The purchase and bill photo stay in the audit history. Stock is reversed only if the purchased quantities are still available; otherwise the purchase cannot be deleted.',
+          )}
+        </Text>
+      ),
+      labels: { confirm: t('Delete purchase'), cancel: t('Keep purchase') },
+      confirmProps: { color: 'red' },
+      onConfirm: async () => {
+        try {
+          await unwrap(
+            api.DELETE('/api/v1/purchases/{id}/', { params: { path: { id: purchase.id } } }),
+          );
+          await Promise.all(
+            ['purchases', 'stock-items', 'rolls', 'stock-movements', 'dashboard'].map((key) =>
+              client.invalidateQueries({ queryKey: [key] }),
+            ),
+          );
+          notifySuccess(t('Purchase cancelled; its audit record was kept'));
+        } catch (error) {
+          notifyError(error, t('Could not delete purchase'));
+        }
+      },
+    });
 
   return (
     <>
@@ -120,6 +167,11 @@ export default function PurchasesPage() {
                             {t('Needs item details')}
                           </Text>
                         )}
+                        {p.status === 'cancelled' && (
+                          <Text size="xs" c="red" fw={600}>
+                            {t('Cancelled')}
+                          </Text>
+                        )}
                         {billImage && (
                           <Tooltip label={t('View supplier bill photo')}>
                             <ActionIcon
@@ -135,16 +187,30 @@ export default function PurchasesPage() {
                             </ActionIcon>
                           </Tooltip>
                         )}
-                        <Tooltip label={t('Edit purchase')}>
-                          <ActionIcon
-                            component={Link}
-                            to={`/purchases/${p.id}/edit`}
-                            variant="subtle"
-                            aria-label={t('Edit purchase')}
-                          >
-                            <IconEdit size={16} />
-                          </ActionIcon>
-                        </Tooltip>
+                        {p.status !== 'cancelled' && (
+                          <>
+                            <Tooltip label={t('Edit purchase')}>
+                              <ActionIcon
+                                component={Link}
+                                to={`/purchases/${p.id}/edit`}
+                                variant="subtle"
+                                aria-label={t('Edit purchase')}
+                              >
+                                <IconEdit size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                            <Tooltip label={t('Delete purchase')}>
+                              <ActionIcon
+                                variant="subtle"
+                                color="red"
+                                aria-label={t('Delete purchase')}
+                                onClick={() => confirmDelete(p)}
+                              >
+                                <IconTrash size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                          </>
+                        )}
                       </Group>
                     );
                   },

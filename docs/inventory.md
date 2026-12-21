@@ -32,7 +32,7 @@ The owner chooses **Automatic** or **Manual** in **Settings → Shop → Materia
 | Adjustment after count | Owner | Sets a roll or item to the counted quantity (reason required) |
 | Mark roll finished | Owner | Writes off the leftover as wastage and closes the roll |
 
-Purchases can be edited later. Stock changes from item or quantity corrections are recorded in the ledger; an edit that would reduce non-roll stock below zero is blocked, and rolls that have been used or adjusted cannot be replaced from the purchase. A supplier bill photo can also be saved as a pending purchase without item lines; it does not add stock until the bill is itemized later.
+Purchases can be edited later. Stock changes from item or quantity corrections are recorded in the ledger; an edit that would reduce non-roll stock below zero is blocked, and rolls that have been used or adjusted cannot be replaced from the purchase. A purchase can also be deleted from the list: this cancels it, keeps its bill photo and audit history, and posts stock reversals to the ledger. Deletion is blocked if non-roll stock is no longer available or any purchased roll has been used or adjusted. A supplier bill photo can also be saved as a pending purchase without item lines; it does not add stock until the bill is itemized later.
 
 A deduction that would take a roll below zero is refused with a clear message; the owner fixes the count with an adjustment. When the print's shorter side is wider than the chosen roll, a warning is shown (it can still be saved, e.g. for tiled prints).
 

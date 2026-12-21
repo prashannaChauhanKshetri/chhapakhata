@@ -32,7 +32,7 @@ async function purchasesSince(since: string): Promise<Purchase[]> {
     const last = data.results[data.results.length - 1];
     if (!data.next || !last || last.purchase_date_bs < since) break;
   }
-  return rows.filter((p) => p.purchase_date_bs >= since);
+  return rows.filter((p) => p.status !== 'cancelled' && p.purchase_date_bs >= since);
 }
 
 /**

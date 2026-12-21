@@ -19,7 +19,7 @@ from apps.core.dates import (
     to_bs,
 )
 from apps.core.money import ZERO, q2
-from apps.inventory.models import PurchaseLine, StockItem
+from apps.inventory.models import PurchaseLine, PurchaseStatus, StockItem
 
 TREND_PERIODS = ("weeks", "months", "year")
 
@@ -83,9 +83,11 @@ def stock_value() -> dict[str, Any]:
     """What the stock on hand cost, at each item's latest buying rate, by kind.
     Items never bought through Purchases have no rate and are counted apart."""
     latest_rate: dict[int, Decimal] = {}
-    for item_id, rate in PurchaseLine.objects.order_by(
-        "stock_item_id", "-purchase__purchase_date", "-id"
-    ).values_list("stock_item_id", "rate"):
+    for item_id, rate in (
+        PurchaseLine.objects.filter(purchase__status=PurchaseStatus.ITEMIZED, is_reversed=False)
+        .order_by("stock_item_id", "-purchase__purchase_date", "-id")
+        .values_list("stock_item_id", "rate")
+    ):
         latest_rate.setdefault(item_id, rate)
     by_kind: dict[str, Decimal] = {}
     labels: dict[str, str] = {}

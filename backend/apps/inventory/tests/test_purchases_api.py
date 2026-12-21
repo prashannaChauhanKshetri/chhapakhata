@@ -137,3 +137,51 @@ def test_purchase_edit_posts_stock_correction_and_blocks_negative_balance(api, o
     assert b"already been used" in blocked.content
     item.refresh_from_db()
     assert item.on_hand == D("0.50")
+
+
+def test_photo_only_purchase_can_be_deleted_without_deleting_its_bill(
+    api, owner, supplier, tmp_path, settings
+):
+    settings.MEDIA_ROOT = tmp_path
+    created = api(owner).post(
+        "/api/v1/purchases/",
+        {
+            "supplier": str(supplier.pk),
+            "purchase_date": "2026-12-20",
+            "bill_image": _bill_photo(),
+        },
+        format="multipart",
+    )
+    assert created.status_code == 201, created.content
+    purchase_id = created.json()["id"]
+    bill_image = created.json()["bill_image"]
+
+    deleted = api(owner).delete(f"/api/v1/purchases/{purchase_id}/")
+
+    assert deleted.status_code == 204
+    detail = api(owner).get(f"/api/v1/purchases/{purchase_id}/")
+    assert detail.status_code == 200
+    assert detail.json()["status"] == "cancelled"
+    assert api(owner).get(bill_image).status_code == 200
+
+
+def test_purchase_delete_reverses_itemized_stock(api, owner, supplier):
+    item = StockItem.objects.create(name="Ink", kind=StockKind.INK, unit=StockUnit.LITRE)
+    created = api(owner).post(
+        "/api/v1/purchases/",
+        {
+            "supplier": supplier.pk,
+            "purchase_date": "2026-12-20",
+            "lines": [{"stock_item": item.pk, "quantity": "5", "amount": "500"}],
+        },
+        format="json",
+    )
+    assert created.status_code == 201, created.content
+
+    deleted = api(owner).delete(f"/api/v1/purchases/{created.json()['id']}/")
+
+    assert deleted.status_code == 204
+    item.refresh_from_db()
+    assert item.on_hand == D("0.00")
+    assert item.movements.count() == 2
+    assert item.movements.latest("id").quantity == D("-5.00")

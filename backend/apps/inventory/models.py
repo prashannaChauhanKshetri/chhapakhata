@@ -131,6 +131,7 @@ class Supplier(BusinessOwned, TimeStampedModel):
 class PurchaseStatus(models.TextChoices):
     PENDING = "pending", "Needs item details"
     ITEMIZED = "itemized", "Itemized"
+    CANCELLED = "cancelled", "Cancelled"
 
 
 def purchase_bill_path(instance: Purchase, filename: str) -> str:

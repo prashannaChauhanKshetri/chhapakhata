@@ -226,6 +226,8 @@ def update_purchase(
 ) -> Purchase:
     """Edit a purchase while correcting stock through the append-only ledger."""
     purchase = Purchase.objects.select_for_update().get(pk=purchase.pk)
+    if purchase.status == PurchaseStatus.CANCELLED:
+        raise BusinessError({"purchase": ["A cancelled purchase cannot be edited."]})
     old_lines = list(
         purchase.lines.filter(is_reversed=False).select_related("stock_item").order_by("id")
     )
@@ -445,6 +447,102 @@ def update_purchase(
         "stock.purchase_updated",
         purchase,
         message=f"{len(prepared)} line(s), total {purchase.total_amount}",
+        request=request,
+    )
+    return purchase
+
+
+@transaction.atomic
+def cancel_purchase(*, user: Any, purchase: Purchase, request: Any = None) -> Purchase:
+    """Cancel a purchase without deleting its record or rewriting the stock ledger."""
+    purchase = Purchase.objects.select_for_update().get(pk=purchase.pk)
+    if purchase.status == PurchaseStatus.CANCELLED:
+        return purchase
+
+    lines = list(
+        purchase.lines.filter(is_reversed=False).select_related("stock_item").order_by("id")
+    )
+    item_ids = sorted({line.stock_item_id for line in lines})
+    locked_items = {pk: _lock_item(pk) for pk in item_ids}
+
+    non_roll_totals: dict[int, Decimal] = {}
+    roll_line_ids = []
+    for line in lines:
+        if line.stock_item.is_roll_media:
+            roll_line_ids.append(line.pk)
+        else:
+            non_roll_totals[line.stock_item_id] = (
+                non_roll_totals.get(line.stock_item_id, ZERO) + line.quantity
+            )
+
+    for item_id, quantity in non_roll_totals.items():
+        if locked_items[item_id].on_hand < quantity:
+            raise BusinessError(
+                {
+                    "purchase": [
+                        f"Cannot delete {purchase.purchase_no}: some "
+                        f"{locked_items[item_id].name} stock has already been used."
+                    ]
+                }
+            )
+
+    rolls = list(
+        Roll.objects.select_for_update().filter(purchase_line_id__in=roll_line_ids).order_by("pk")
+    )
+    rolls_by_line: dict[int, list[Roll]] = {}
+    for roll in rolls:
+        if roll.purchase_line_id:
+            rolls_by_line.setdefault(roll.purchase_line_id, []).append(roll)
+
+    for line in lines:
+        if not line.stock_item.is_roll_media:
+            continue
+        line_rolls = rolls_by_line.get(line.pk, [])
+        if len(line_rolls) != line.roll_count or any(
+            roll.remaining_sqft != roll.total_sqft
+            or roll.status != RollStatus.ACTIVE
+            or roll.movements.exclude(movement_type=MovementType.PURCHASE).exists()
+            for roll in line_rolls
+        ):
+            raise BusinessError(
+                {
+                    "purchase": [
+                        f"Cannot delete {purchase.purchase_no}: rolls from this purchase "
+                        "have been used or adjusted."
+                    ]
+                }
+            )
+
+    for line in lines:
+        item = locked_items[line.stock_item_id]
+        if line.stock_item.is_roll_media:
+            for roll in rolls_by_line.get(line.pk, []):
+                _post(
+                    item,
+                    movement_type=MovementType.ADJUSTMENT,
+                    quantity=-roll.remaining_sqft,
+                    user=user,
+                    roll=roll,
+                    purchase_line=line,
+                    reason=f"Cancelled {purchase.purchase_no}",
+                )
+        else:
+            _post(
+                item,
+                movement_type=MovementType.ADJUSTMENT,
+                quantity=-line.quantity,
+                user=user,
+                purchase_line=line,
+                reason=f"Cancelled {purchase.purchase_no}",
+            )
+
+    purchase.status = PurchaseStatus.CANCELLED
+    purchase.save(update_fields=["status", "updated_at"])
+    log_activity(
+        user,
+        "stock.purchase_cancelled",
+        purchase,
+        message=f"Cancelled {purchase.purchase_no}",
         request=request,
     )
     return purchase
