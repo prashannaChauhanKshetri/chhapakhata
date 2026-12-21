@@ -18,7 +18,6 @@ import {
   IconDots,
   IconPrinter,
   IconArrowBackUp,
-  IconArrowDownRight,
   IconCheck,
   IconPlus,
   IconTrash,
@@ -33,7 +32,6 @@ import { api, unwrap } from '@/api/client';
 import { openFile } from '@/api/files';
 import { apiGet } from '@/api/http';
 import type { MonthSheet, Payroll } from '@/api/types';
-import chartClasses from '@/components/Charts.module.css';
 import { DataTable } from '@/components/DataTable';
 import { Money } from '@/components/Money';
 import { QueryError } from '@/components/QueryError';
@@ -44,7 +42,7 @@ import { notifyError, notifySuccess } from '@/lib/forms';
 import { BS_MONTHS, formatAmount, formatNPR, toNumber } from '@/lib/format';
 
 import { openAttendanceCalendar } from './AttendanceCalendar';
-import { SalaryByMonthCard, SalaryMixCard } from './StaffCharts';
+import { SalaryByMonthCard, SalaryMixCard, SalaryOutstandingCard } from './StaffCharts';
 import { openAdvanceForm, openPaySalary } from './StaffForms';
 import classes from './SalaryTab.module.css';
 
@@ -92,6 +90,29 @@ function Breakdown({
   );
   return (
     <Stack gap={8} px="var(--ck-card-pad)" py="sm" bg="slate.0">
+      {sheet.prior_unpaid_months.length > 0 && (
+        <Stack gap={6} pb="xs">
+          <Text size="sm" fw={600}>
+            {t('Salary unpaid from earlier months')}
+          </Text>
+          {sheet.prior_unpaid_months.map((month) => (
+            <Group key={`${month.year}-${month.month}`} justify="space-between">
+              <Text size="sm">{month.label}</Text>
+              <Money value={month.amount} />
+            </Group>
+          ))}
+          <Group
+            justify="space-between"
+            pt={6}
+            style={{ borderTop: '1px solid var(--mantine-color-slate-3)' }}
+          >
+            <Text size="sm" fw={600}>
+              {t('Previous unpaid total')}
+            </Text>
+            <Money value={sheet.previous_unpaid_total} fw={600} />
+          </Group>
+        </Stack>
+      )}
       {line(
         sheet.days_ahead > 0 && !sheet.payment
           ? t('Salary to date ({{n}} of {{days}} days)', {
@@ -173,6 +194,25 @@ function Breakdown({
           })}
         </Text>
       )}
+      {toNumber(sheet.total_outstanding) > 0 && (
+        <Group
+          justify="space-between"
+          pt={6}
+          style={{ borderTop: '1px solid var(--mantine-color-slate-3)' }}
+        >
+          <div>
+            <Text fw={600}>
+              {sheet.days_ahead > 0 && !paid ? t('Total accrued to date') : t('Total outstanding')}
+            </Text>
+            {sheet.days_ahead > 0 && !paid && (
+              <Text size="xs" c="dimmed">
+                {t('Includes this month’s pay so far')}
+              </Text>
+            )}
+          </div>
+          <Money value={sheet.total_outstanding} fw={700} />
+        </Group>
+      )}
       {!paid && sheet.days_ahead > 0 && (
         <Text size="xs" c="dimmed">
           {t('{{n}} more days are added as they pass. Pay after the month ends.', {
@@ -232,7 +272,11 @@ export function SalaryTab() {
   if (error) return <QueryError error={error} onRetry={() => void refetch()} />;
 
   const rows = data?.rows ?? [];
-  const unpaid = rows.filter((r) => !r.payment);
+  const unpaid = rows.filter(
+    (r) =>
+      !r.payment && (r.days_employed > 0 || r.days_ahead > 0 || toNumber(r.opening_balance) !== 0),
+  );
+  const paidCount = rows.filter((r) => r.payment).length;
   const advances = rows.reduce((sum, r) => sum + toNumber(r.advances_total), 0);
   const advanceNames = rows.filter((r) => toNumber(r.advances_total)).map((r) => r.staff.name);
   const monthDays = rows[0]?.days_in_month ?? 0;
@@ -248,7 +292,6 @@ export function SalaryTab() {
   }
   const payable = (r: MonthSheet) =>
     !r.payment && (r.days_employed > 0 || r.days_ahead > 0 || toNumber(r.opening_balance) !== 0);
-  const sum = (pick: (r: MonthSheet) => number) => rows.reduce((n, r) => n + pick(r), 0);
   return (
     <Stack gap="md">
       <Group gap="sm" wrap="nowrap">
@@ -285,9 +328,9 @@ export function SalaryTab() {
         )}
       </Group>
 
-      <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="md">
+      <SimpleGrid cols={{ base: 1, xs: 2, xl: 4 }} spacing="md">
         <StatCard
-          label={t('To pay')}
+          label={t('To pay this month')}
           value={formatNPR(toNumber(data?.total_net) - toNumber(data?.total_paid))}
           hint={t('{{n}} not paid yet', { n: unpaid.length })}
           loading={!data}
@@ -295,28 +338,53 @@ export function SalaryTab() {
           accent="orange"
         />
         <StatCard
+          label={t('Previous unpaid')}
+          value={formatNPR(data?.total_previous_unpaid)}
+          hint={t('Salary from earlier unpaid months')}
+          loading={!data}
+          icon={<IconArrowBackUp size={18} />}
+          accent="red"
+        />
+        <StatCard
+          label={t('Total outstanding')}
+          value={formatNPR(data?.total_outstanding)}
+          hint={
+            rows.some((r) => !r.payment && r.days_ahead > 0)
+              ? t('Includes this month’s pay so far')
+              : unpaid.length > 0
+                ? t('Previous unpaid plus this month’s unpaid net')
+                : t('Earlier unpaid salary only')
+          }
+          loading={!data}
+          icon={<IconCash size={18} />}
+          accent="orange"
+        />
+        <StatCard
           label={t('Paid')}
           value={formatNPR(data?.total_paid)}
-          hint={t('{{n}} paid', { n: rows.length - unpaid.length })}
+          hint={t('{{n}} paid', { n: paidCount })}
           loading={!data}
           icon={<IconCheck size={18} />}
           accent="green"
         />
-        <StatCard
-          label={t('Advances given')}
-          value={formatNPR(advances)}
-          hint={advanceNames.length ? advanceNames.join(', ') : t('None this month')}
-          loading={!data}
-          icon={<IconArrowDownRight size={18} />}
-          accent="indigo"
-        />
       </SimpleGrid>
+      {data && (
+        <Group gap="xs" justify="flex-end">
+          <Text size="sm" c="dimmed">
+            {t('Advances given this month')}: {formatNPR(advances)}
+            {advanceNames.length > 0 ? ` · ${advanceNames.join(', ')}` : ''}
+          </Text>
+        </Group>
+      )}
 
       {wide && data && rows.length > 0 && (
-        <div className={chartClasses.pair}>
-          <SalaryMixCard payroll={data} />
+        <Stack gap="md">
+          <div className={classes.charts}>
+            <SalaryOutstandingCard payroll={data} />
+            <SalaryMixCard payroll={data} />
+          </div>
           <SalaryByMonthCard payroll={data} />
-        </div>
+        </Stack>
       )}
 
       {rows.some((r) => !r.payment && r.days_ahead > 0) && (
@@ -333,7 +401,7 @@ export function SalaryTab() {
           records={rows}
           fetching={isFetching && !data}
           idAccessor={(r) => r.staff.id}
-          phoneAside="net"
+          phoneAside="total_outstanding"
           noRecordsText={t('No staff worked in this month')}
           rowExpansion={{
             content: ({ record }) => (
@@ -372,78 +440,25 @@ export function SalaryTab() {
               render: (r) =>
                 r.payment ? (
                   <Badge color="green">{t('Paid')}</Badge>
+                ) : r.prior_unpaid_months.length > 0 && r.days_employed === 0 ? (
+                  <Badge color="orange">{t('Prior balance')}</Badge>
                 ) : (
                   <Badge color="amber">{t('Not paid')}</Badge>
                 ),
             },
             {
-              accessor: 'monthly_salary',
-              title: t('Monthly salary'),
-              textAlign: 'right',
-              render: (r) => <Money value={r.monthly_salary} prefix={false} size="sm" />,
-              footer: rows.length > 0 && (
-                <Text size="sm" fw={600} className="num">
-                  {formatAmount(sum((r) => toNumber(r.monthly_salary)))}
-                </Text>
-              ),
-            },
-            {
-              accessor: 'absent',
-              title: t('Absent'),
+              accessor: 'previous_unpaid_total',
+              title: t('Previous unpaid'),
               textAlign: 'right',
               render: (r) =>
-                r.absent_dates.length ? (
-                  <div>
-                    <Text size="sm">{t('{{count}} days', { count: r.absent_dates.length })}</Text>
-                    <Text size="xs" c="red.7" className="num">
-                      − {formatAmount(r.absent_deduction)}
-                    </Text>
-                  </div>
-                ) : (
-                  '—'
-                ),
-              footer: rows.length > 0 && (
-                <Text size="sm" fw={600}>
-                  {t('{{count}} days', { count: sum((r) => r.absent_dates.length) })}
-                </Text>
-              ),
-            },
-            {
-              accessor: 'worked',
-              title: t('Saturdays worked'),
-              textAlign: 'right',
-              render: (r) =>
-                r.worked_dates.length ? (
-                  <div>
-                    <Text size="sm">{t('{{count}} days', { count: r.worked_dates.length })}</Text>
-                    <Text size="xs" c="green.8" className="num">
-                      + {formatAmount(r.holiday_pay)}
-                    </Text>
-                  </div>
-                ) : (
-                  '—'
-                ),
-              footer: rows.length > 0 && (
-                <Text size="sm" fw={600}>
-                  {t('{{count}} days', { count: sum((r) => r.worked_dates.length) })}
-                </Text>
-              ),
-            },
-            {
-              accessor: 'advances_total',
-              title: t('Advances'),
-              textAlign: 'right',
-              render: (r) =>
-                toNumber(r.advances_total) ? (
-                  <Text size="sm" c="red.7" className="num">
-                    − {formatAmount(r.advances_total)}
-                  </Text>
+                toNumber(r.previous_unpaid_total) ? (
+                  <Money value={r.previous_unpaid_total} prefix={false} size="sm" />
                 ) : (
                   '—'
                 ),
               footer: rows.length > 0 && (
                 <Text size="sm" fw={600} className="num">
-                  {advances ? `− ${formatAmount(advances)}` : '—'}
+                  {formatAmount(data?.total_previous_unpaid ?? 0)}
                 </Text>
               ),
             },
@@ -455,6 +470,19 @@ export function SalaryTab() {
               footer: rows.length > 0 && (
                 <Text size="sm" fw={700} className="num">
                   {formatAmount(data?.total_net ?? 0)}
+                </Text>
+              ),
+            },
+            {
+              accessor: 'total_outstanding',
+              title: t('Total due'),
+              textAlign: 'right',
+              render: (r) => (
+                <Money value={r.total_outstanding} prefix={false} size="sm" fw={600} />
+              ),
+              footer: rows.length > 0 && (
+                <Text size="sm" fw={700} className="num">
+                  {formatAmount(data?.total_outstanding ?? 0)}
                 </Text>
               ),
             },

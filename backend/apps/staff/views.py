@@ -241,6 +241,8 @@ class SalaryView(APIView):
             "rows": rows,
             "total_net": sum((r.net for r in rows), Decimal("0")),
             "total_paid": sum((r.net for r in rows if r.payment), Decimal("0")),
+            "total_previous_unpaid": sum((r.previous_unpaid_total for r in rows), Decimal("0")),
+            "total_outstanding": sum((r.total_outstanding for r in rows), Decimal("0")),
         }
         return Response(PayrollSerializer(data).data)
 

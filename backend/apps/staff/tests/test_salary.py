@@ -341,6 +341,77 @@ def test_a_balance_owed_to_the_worker_is_paid_in_the_next_month(ram, owner):
     assert services.month_sheet(ram, 2083, 5).opening_balance == 0
 
 
+def test_payroll_shows_previous_unpaid_months_and_total_outstanding(api, owner, ram):
+    with_balance(ram, "5000")
+
+    response = api(owner).get("/api/v1/salary/", {"month": "2083-06"})
+    assert response.status_code == 200
+    data = response.json()
+    row = data["rows"][0]
+
+    assert row["prior_unpaid_months"] == [
+        {"year": 2083, "month": 4, "label": "Shrawan 2083", "amount": "20500.00"},
+        {"year": 2083, "month": 5, "label": "Bhadra 2083", "amount": "15500.00"},
+    ]
+    assert row["previous_unpaid_total"] == "36000.00"
+    assert row["net"] == "15500.00"
+    assert row["total_outstanding"] == "51500.00"
+    assert data["total_previous_unpaid"] == "36000.00"
+    assert data["total_outstanding"] == "51500.00"
+
+
+def test_paid_month_is_not_carried_forward_as_arrears(api, owner, ram):
+    with_balance(ram, "0")
+    services.pay_salary(staff=ram, bs_year=2083, bs_month=4, paid_on=LAST, mode="cash", user=owner)
+
+    row = api(owner).get("/api/v1/salary/", {"month": "2083-05"}).json()["rows"][0]
+
+    assert row["prior_unpaid_months"] == []
+    assert row["previous_unpaid_total"] == "0.00"
+    assert row["total_outstanding"] == row["net"] == "15500.00"
+
+
+def test_running_month_total_includes_only_its_accrued_pay(api, owner, ram):
+    from freezegun import freeze_time
+
+    with_balance(ram, "0")
+    with freeze_time("2026-08-25 12:00:00+05:45"):
+        row = api(owner).get("/api/v1/salary/", {"month": "2083-05"}).json()["rows"][0]
+
+    assert row["previous_unpaid_total"] == "15500.00"
+    assert row["net"] == "4500.00"
+    assert row["days_ahead"] == 22
+    assert row["total_outstanding"] == "20000.00"
+
+
+def test_salary_arrears_remain_visible_after_the_worker_leaves(api, owner, ram):
+    with_balance(ram, "0")
+    ram.left_on = LAST
+    ram.save()
+
+    data = api(owner).get("/api/v1/salary/", {"month": "2083-05"}).json()
+
+    assert len(data["rows"]) == 1
+    row = data["rows"][0]
+    assert row["days_employed"] == 0
+    assert row["previous_unpaid_total"] == "15500.00"
+    assert row["total_outstanding"] == "15500.00"
+
+
+def test_former_worker_opening_balance_is_payable_and_carries_forward(api, owner, ram):
+    with_balance(ram, "5000")
+    ram.left_on = services.month_bounds(2083, 3)[1]
+    ram.save()
+
+    settlement = api(owner).get("/api/v1/salary/", {"month": "2083-04"}).json()["rows"][0]
+    later = api(owner).get("/api/v1/salary/", {"month": "2083-05"}).json()["rows"][0]
+
+    assert (settlement["opening_balance"], settlement["net"]) == ("5000.00", "5000.00")
+    assert later["prior_unpaid_months"] == [
+        {"year": 2083, "month": 4, "label": "Shrawan 2083", "amount": "5000.00"}
+    ]
+
+
 def test_an_old_advance_owed_by_the_worker_is_taken_off(ram, owner):
     with_balance(ram, "-2000")
     assert sheet(ram).net == D("13500")

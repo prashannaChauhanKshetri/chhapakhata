@@ -100,7 +100,7 @@ It is **in daily use at OM Traders and Suppliers, Nepalgunj**, and one installat
 - **Daily attendance:** everyone is present unless marked absent; Saturday is the weekly holiday unless marked worked. A **month register** (like the paper hajiri book) and a **calendar per worker** correct any past day.
 - **Salary by the Nepali month:** one day's pay = monthly salary ÷ days in that month. An absent day takes off a day's pay; a Saturday worked adds a day's pay or the worker's own Saturday rate.
 - **Pay to date:** during the month the pay counts the days so far; the month is paid once it is over.
-- **Advances and balances:** advances come off the month's salary (anything left carries over), and workers already at the shop start from a balance up to a chosen month.
+- **Advances and balances:** advances come off the month's salary (anything left carries over), and workers already at the shop start from an opening balance up to a chosen month. Unpaid salary from earlier months stays visible as arrears, separate from the selected month's pay; total outstanding includes both. A current, unfinished month is shown as accrued so far, not final.
 - **Salary slips** on A4, with signature lines; a paid month is locked until its payment is undone with a reason.
 
 ### Production (optional)

@@ -8,7 +8,7 @@ import type { DateConversion, Payroll } from '@/api/types';
 import { BarsCard } from '@/components/BarsCard';
 import { DonutCard } from '@/components/DonutCard';
 import { SectionCard } from '@/components/SectionCard';
-import { CATEGORICAL } from '@/lib/chartColors';
+import { CATEGORICAL, STATUS } from '@/lib/chartColors';
 import {
   BS_MONTHS,
   compactTick,
@@ -187,6 +187,28 @@ export function SalaryMixCard({ payroll }: { payroll: Payroll }) {
       centreCaption={t('this month')}
       format={formatRupees}
       emptyTitle={t('No salary for this month yet')}
+    />
+  );
+}
+
+/** Splits the team's unpaid salary into earlier arrears and this month's pay. */
+export function SalaryOutstandingCard({ payroll }: { payroll: Payroll }) {
+  const { t } = useTranslation();
+  const previous = toNumber(payroll.total_previous_unpaid);
+  const total = toNumber(payroll.total_outstanding);
+  const current = Math.max(0, total - previous);
+  return (
+    <DonutCard
+      title={t('Total outstanding')}
+      description={t('Previous unpaid plus this month’s unpaid net')}
+      segments={[
+        { label: t('Previous unpaid'), value: previous, color: STATUS.danger },
+        { label: t('To pay this month'), value: current, color: CATEGORICAL[0] },
+      ]}
+      centre={formatNPRCompact(total).replace('Rs. ', '')}
+      centreCaption={t('Still to pay')}
+      format={formatRupees}
+      emptyTitle={t('No salary currently unpaid')}
     />
   );
 }

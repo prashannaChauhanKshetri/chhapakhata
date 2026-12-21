@@ -124,6 +124,14 @@ def check_balance_change(staff: Staff, year: int | None, month: int | None) -> N
 
 
 @dataclass
+class PriorUnpaidMonth:
+    year: int
+    month: int
+    label: str
+    amount: Decimal
+
+
+@dataclass
 class MonthSheet:
     """One worker's salary for one BS month: live figures, or the paid record's."""
 
@@ -156,31 +164,54 @@ class MonthSheet:
     #: Days of the month still to come (their attendance is not known yet).
     days_ahead: int = 0
     notes: list[str] = field(default_factory=list)
+    prior_unpaid_months: list[PriorUnpaidMonth] = field(default_factory=list)
 
     @property
     def label(self) -> str:
         return month_label(self.bs_year, self.bs_month)
 
+    @property
+    def previous_unpaid_total(self) -> Decimal:
+        return sum((month.amount for month in self.prior_unpaid_months), ZERO)
 
-def month_sheet(staff: Staff, bs_year: int, bs_month: int) -> MonthSheet:
+    @property
+    def total_outstanding(self) -> Decimal:
+        return self.previous_unpaid_total + (self.net if self.payment is None else ZERO)
+
+
+def month_sheet(
+    staff: Staff,
+    bs_year: int,
+    bs_month: int,
+    *,
+    _records: tuple[list[tuple[dt.date, str]], list[StaffAdvance], SalaryPayment | None]
+    | None = None,
+) -> MonthSheet:
     start, end = month_bounds(bs_year, bs_month)
     days = (end - start).days + 1
     settled = settled_until(staff)
     first = max(start, staff.joined_on, settled + dt.timedelta(days=1) if settled else start)
     last = min(end, staff.left_on) if staff.left_on else end
 
-    exceptions = list(
-        Attendance.objects.filter(staff=staff, date__range=(first, last)).values_list(
-            "date", "kind"
+    if _records is None:
+        exceptions = list(
+            Attendance.objects.filter(staff=staff, date__range=(first, last)).values_list(
+                "date", "kind"
+            )
         )
-    )
+        advances = list(StaffAdvance.objects.filter(staff=staff, date__range=(start, end)))
+        payment = SalaryPayment.objects.filter(
+            staff=staff, bs_year=bs_year, bs_month=bs_month
+        ).first()
+    else:
+        all_exceptions, all_advances, payment = _records
+        exceptions = [(day, kind) for day, kind in all_exceptions if first <= day <= last]
+        advances = [advance for advance in all_advances if start <= advance.date <= end]
     absent = sorted(d for d, k in exceptions if k == AttendanceKind.ABSENT and not is_holiday(d))
     worked = sorted(
         d for d, k in exceptions if k == AttendanceKind.WORKED_HOLIDAY and is_holiday(d)
     )
-    advances = list(StaffAdvance.objects.filter(staff=staff, date__range=(start, end)))
     advances_total = sum((a.amount for a in advances), ZERO)
-    payment = SalaryPayment.objects.filter(staff=staff, bs_year=bs_year, bs_month=bs_month).first()
     today = local_today()
     days_ahead = max((last - max(today, first - dt.timedelta(days=1))).days, 0)
 
@@ -272,24 +303,103 @@ def month_sheet(staff: Staff, bs_year: int, bs_month: int) -> MonthSheet:
 
 def staff_for_month(bs_year: int, bs_month: int) -> list[Staff]:
     """Workers employed on any day of the month, already paid for it, or with an advance
-    in it (e.g. one carried over after they left, which they still owe)."""
+    in it (e.g. one carried over after they left, which they still owe), plus workers with an
+    opening balance due this month."""
     start, end = month_bounds(bs_year, bs_month)
+    balance_year, balance_month = previous_month(bs_year, bs_month)
     paid = SalaryPayment.objects.filter(bs_year=bs_year, bs_month=bs_month).values("staff")
     owing = StaffAdvance.objects.filter(date__range=(start, end)).values("staff")
+    opening_due = Staff.objects.filter(
+        balance_year=balance_year,
+        balance_month=balance_month,
+        opening_balance__gt=ZERO,
+    ).values("pk")
     working = Q(joined_on__lte=end) & (Q(left_on__isnull=True) | Q(left_on__gte=start))
     paid_ids = set(paid.values_list("staff", flat=True))
     return [
         staff
-        for staff in Staff.objects.filter(working | Q(pk__in=paid) | Q(pk__in=owing)).order_by(
-            "name"
-        )
+        for staff in Staff.objects.filter(
+            working | Q(pk__in=paid) | Q(pk__in=owing) | Q(pk__in=opening_due)
+        ).order_by("name")
         # A month wholly covered by the opening balance has nothing to pay.
         if staff.pk in paid_ids or not ((settled := settled_until(staff)) and settled >= end)
     ]
 
 
 def payroll(bs_year: int, bs_month: int) -> list[MonthSheet]:
-    return [month_sheet(s, bs_year, bs_month) for s in staff_for_month(bs_year, bs_month)]
+    start, _ = month_bounds(bs_year, bs_month)
+    staff = staff_for_month(bs_year, bs_month)
+    staff_ids = {worker.pk for worker in staff}
+    former = Staff.objects.filter(left_on__lt=start).exclude(pk__in=staff_ids).order_by("name")
+    rows = [month_sheet(worker, bs_year, bs_month) for worker in staff]
+    for row in rows:
+        row.prior_unpaid_months = unpaid_salary_months_before(row.staff, bs_year, bs_month)
+    for worker in former:
+        prior = unpaid_salary_months_before(worker, bs_year, bs_month)
+        if prior:
+            row = month_sheet(worker, bs_year, bs_month)
+            row.prior_unpaid_months = prior
+            rows.append(row)
+    return sorted(rows, key=lambda row: row.staff.name.casefold())
+
+
+def unpaid_salary_months_before(
+    staff: Staff, bs_year: int, bs_month: int
+) -> list[PriorUnpaidMonth]:
+    """Unpaid, completed salary months before the selected month."""
+    selected_start, _ = month_bounds(bs_year, bs_month)
+    settled = settled_until(staff)
+    first = max(staff.joined_on, settled + dt.timedelta(days=1) if settled else staff.joined_on)
+    last = selected_start - dt.timedelta(days=1)
+    if first > last:
+        return []
+
+    attendance_by_month: dict[tuple[int, int], list[tuple[dt.date, str]]] = {}
+    for day, kind in Attendance.objects.filter(staff=staff, date__range=(first, last)).values_list(
+        "date", "kind"
+    ):
+        attendance_by_month.setdefault(month_of(day), []).append((day, kind))
+
+    advances_by_month: dict[tuple[int, int], list[StaffAdvance]] = {}
+    for advance in StaffAdvance.objects.filter(staff=staff, date__range=(first, last)):
+        advances_by_month.setdefault(month_of(advance.date), []).append(advance)
+
+    paid_months = {
+        (payment.bs_year, payment.bs_month): payment
+        for payment in SalaryPayment.objects.filter(staff=staff, bs_year__lte=bs_year)
+        if (payment.bs_year, payment.bs_month) < (bs_year, bs_month)
+    }
+
+    months: list[PriorUnpaidMonth] = []
+    year, month = month_of(first)
+    while (year, month) < (bs_year, bs_month):
+        key = (year, month)
+        if key not in paid_months:
+            sheet = month_sheet(
+                staff,
+                year,
+                month,
+                _records=(
+                    attendance_by_month.get(key, []),
+                    advances_by_month.get(key, []),
+                    None,
+                ),
+            )
+            if (
+                sheet.days_ahead == 0
+                and (sheet.days_employed > 0 or sheet.opening_balance > ZERO)
+                and sheet.net > ZERO
+            ):
+                months.append(
+                    PriorUnpaidMonth(
+                        year=year,
+                        month=month,
+                        label=sheet.label,
+                        amount=sheet.net,
+                    )
+                )
+        year, month = next_month(year, month)
+    return months
 
 
 # -- Guards ---------------------------------------------------------------------------

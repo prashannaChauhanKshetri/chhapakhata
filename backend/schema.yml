@@ -32269,6 +32269,18 @@ components:
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
         opening_label:
           type: string
+        prior_unpaid_months:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriorUnpaidMonth'
+        previous_unpaid_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        total_outstanding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
         net:
           type: string
           format: decimal
@@ -32305,7 +32317,10 @@ components:
       - opening_balance
       - opening_label
       - payment
+      - previous_unpaid_total
+      - prior_unpaid_months
       - staff
+      - total_outstanding
       - worked_dates
     MoveJobRequest:
       type: object
@@ -38891,6 +38906,14 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        total_previous_unpaid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        total_outstanding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
       required:
       - end
       - label
@@ -38900,7 +38923,9 @@ components:
       - rows
       - start
       - total_net
+      - total_outstanding
       - total_paid
+      - total_previous_unpaid
       - year
     Period:
       type: object
@@ -39003,6 +39028,24 @@ components:
       description: |-
         * `normal` - Normal
         * `large` - Large
+    PriorUnpaidMonth:
+      type: object
+      properties:
+        year:
+          type: integer
+        month:
+          type: integer
+        label:
+          type: string
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - label
+      - month
+      - year
     PriorityEnum:
       enum:
       - 0

@@ -202,6 +202,13 @@ class SalaryPaymentSerializer(serializers.ModelSerializer):
         return (user.get_full_name() or user.username) if user else ""
 
 
+class PriorUnpaidMonthSerializer(serializers.Serializer):
+    year = serializers.IntegerField()
+    month = serializers.IntegerField()
+    label = serializers.CharField()
+    amount = serializers.DecimalField(max_digits=10, decimal_places=2)
+
+
 class MonthSheetSerializer(serializers.Serializer):
     staff = StaffRefSerializer()
     days_in_month = serializers.IntegerField()
@@ -220,6 +227,9 @@ class MonthSheetSerializer(serializers.Serializer):
     advances_total = serializers.DecimalField(max_digits=10, decimal_places=2)
     opening_balance = serializers.DecimalField(max_digits=10, decimal_places=2)
     opening_label = serializers.CharField()
+    prior_unpaid_months = PriorUnpaidMonthSerializer(many=True)
+    previous_unpaid_total = serializers.DecimalField(max_digits=12, decimal_places=2)
+    total_outstanding = serializers.DecimalField(max_digits=12, decimal_places=2)
     net = serializers.DecimalField(max_digits=10, decimal_places=2)
     carry_forward = serializers.DecimalField(max_digits=10, decimal_places=2)
     notes = serializers.ListField(child=serializers.CharField())
@@ -313,6 +323,8 @@ class PayrollSerializer(serializers.Serializer):
     rows = MonthSheetSerializer(many=True)
     total_net = serializers.DecimalField(max_digits=12, decimal_places=2)
     total_paid = serializers.DecimalField(max_digits=12, decimal_places=2)
+    total_previous_unpaid = serializers.DecimalField(max_digits=12, decimal_places=2)
+    total_outstanding = serializers.DecimalField(max_digits=12, decimal_places=2)
 
 
 class PaySalarySerializer(serializers.Serializer):
