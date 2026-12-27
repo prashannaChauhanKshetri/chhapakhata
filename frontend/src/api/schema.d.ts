@@ -6394,6 +6394,11 @@ export interface components {
             /** Format: decimal */
             opening_balance: string;
             opening_label: string;
+            prior_unpaid_months: components["schemas"]["PriorUnpaidMonth"][];
+            /** Format: decimal */
+            previous_unpaid_total: string;
+            /** Format: decimal */
+            total_outstanding: string;
             /** Format: decimal */
             net: string;
             /** Format: decimal */
@@ -9853,6 +9858,10 @@ export interface components {
             total_net: string;
             /** Format: decimal */
             total_paid: string;
+            /** Format: decimal */
+            total_previous_unpaid: string;
+            /** Format: decimal */
+            total_outstanding: string;
         };
         Period: {
             key: string;
@@ -9905,6 +9914,13 @@ export interface components {
          * @enum {string}
          */
         PrintTextSizeEnum: "normal" | "large";
+        PriorUnpaidMonth: {
+            year: number;
+            month: number;
+            label: string;
+            /** Format: decimal */
+            amount: string;
+        };
         /**
          * @description * `0` - Normal
          *     * `1` - Urgent

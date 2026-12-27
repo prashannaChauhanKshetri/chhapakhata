@@ -23,6 +23,7 @@ MONEY = {"max_digits": 12, "decimal_places": 2, "default": Decimal("0.00")}
 
 
 class InvoiceStatus(models.TextChoices):
+    DRAFT = "draft", "Draft"
     ISSUED = "issued", "Issued"
     CANCELLED = "cancelled", "Cancelled"
 
@@ -30,7 +31,7 @@ class InvoiceStatus(models.TextChoices):
 class Invoice(BusinessOwned):
     invoice_no = models.CharField(max_length=40)
     fiscal_year = models.CharField(max_length=7, db_index=True)
-    sequence = models.PositiveIntegerField()
+    sequence = models.PositiveIntegerField(null=True, blank=True)
     # The first order on the bill; ``orders`` lists every order it covers.
     order = models.ForeignKey(
         "orders.Order", on_delete=models.PROTECT, related_name="first_invoices"
@@ -94,7 +95,9 @@ class Invoice(BusinessOwned):
         constraints = [
             models.UniqueConstraint(fields=["business", "invoice_no"], name="uniq_invoice_no"),
             models.UniqueConstraint(
-                fields=["business", "fiscal_year", "sequence"], name="uniq_invoice_fy_seq"
+                fields=["business", "fiscal_year", "sequence"],
+                condition=models.Q(sequence__isnull=False),
+                name="uniq_invoice_fy_seq",
             ),
             models.UniqueConstraint(
                 fields=["order"],
@@ -109,6 +112,10 @@ class Invoice(BusinessOwned):
     @property
     def is_cancelled(self) -> bool:
         return self.status == InvoiceStatus.CANCELLED
+
+    @property
+    def is_draft(self) -> bool:
+        return self.status == InvoiceStatus.DRAFT
 
 
 class InvoiceOrder(BusinessOwned):

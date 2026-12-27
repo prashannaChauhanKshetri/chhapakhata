@@ -7,6 +7,7 @@ balance is always ``sum(debit) - sum(credit)`` over their ledger.
 from __future__ import annotations
 
 import datetime as dt
+import uuid
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -209,7 +210,9 @@ def sync_order_charge(
     difference, cancelling takes it off. Quotations and billed orders carry nothing
     here; imported work-log orders are charged by the import itself.
     """
-    if order.source == OrderSource.IMPORT:
+    if order.source == OrderSource.IMPORT and not order.ledger_entries.filter(
+        entry_type=LedgerEntryType.IMPORTED_WORK
+    ).exists():
         return None
     billed = order.invoices.filter(status=InvoiceStatus.ISSUED).exists()
     counts = order.status not in (OrderStatus.QUOTATION, OrderStatus.CANCELLED) and not billed
@@ -287,6 +290,32 @@ def orders_label(numbers: list[str]) -> str:
     return f"{numbers[0]} to {numbers[-1]} ({len(numbers)} orders)"
 
 
+def _post_issued_ledger(invoice: Invoice, found: list[Order], today: dt.date, user: Any) -> None:
+    numbers = [o.order_no for o in found]
+    LedgerEntry.objects.create(
+        customer_id=invoice.customer_id,
+        entry_date=today,
+        entry_type=LedgerEntryType.INVOICE,
+        debit=invoice.total,
+        invoice=invoice,
+        narration=f"Invoice {invoice.invoice_no} for {orders_label(numbers)}"[:255],
+        created_by=user,
+    )
+    for order in found:
+        on_account = work_on_account(order)
+        if on_account > 0:
+            LedgerEntry.objects.create(
+                customer_id=invoice.customer_id,
+                entry_date=today,
+                entry_type=LedgerEntryType.WORK_BILLED,
+                credit=on_account,
+                invoice=invoice,
+                order=order,
+                narration=f"{order.order_no} moved to bill {invoice.invoice_no}"[:255],
+                created_by=user,
+            )
+
+
 @transaction.atomic
 def issue_bill(
     *,
@@ -338,30 +367,9 @@ def issue_bill(
     )
     InvoiceOrder.objects.bulk_create(InvoiceOrder(invoice=invoice, order=o) for o in found)
     InvoiceLine.objects.bulk_create(_bill_lines(invoice, found))
+    _post_issued_ledger(invoice, found, today, user)
 
     numbers = [o.order_no for o in found]
-    LedgerEntry.objects.create(
-        customer=customer,
-        entry_date=today,
-        entry_type=LedgerEntryType.INVOICE,
-        debit=invoice.total,
-        invoice=invoice,
-        narration=f"Invoice {invoice.invoice_no} for {orders_label(numbers)}"[:255],
-        created_by=user,
-    )
-    for order in found:
-        on_account = work_on_account(order)
-        if on_account > 0:
-            LedgerEntry.objects.create(
-                customer=customer,
-                entry_date=today,
-                entry_type=LedgerEntryType.WORK_BILLED,
-                credit=on_account,
-                invoice=invoice,
-                order=order,
-                narration=f"{order.order_no} moved to bill {invoice.invoice_no}"[:255],
-                created_by=user,
-            )
     log_activity(
         user,
         "invoice.issued",
@@ -371,6 +379,205 @@ def issue_bill(
         request=request,
     )
     return invoice
+
+
+@transaction.atomic
+def save_draft_bill(
+    *,
+    customer: Any,
+    orders: Any,
+    user: Any,
+    add_vat: bool | None = None,
+    vat_note: str = "",
+    notes: str = "",
+    request: Any = None,
+) -> Invoice:
+    """Save a draft invoice for client review without assigning an official invoice number
+    or posting to the customer ledger."""
+    from apps.customers.models import Customer
+
+    customer = Customer.objects.select_for_update().get(pk=customer.pk)
+    found = billable_orders(customer, orders, lock=True)
+    totals = bill_totals(customer, found, add_vat)
+    today = local_today()
+    invoice = Invoice.objects.create(
+        invoice_no=f"DRAFT-{uuid.uuid4().hex[:8].upper()}",
+        fiscal_year=fiscal_year_for(today),
+        sequence=None,
+        status=InvoiceStatus.DRAFT,
+        order=found[0],
+        customer=customer,
+        customer_name=customer.name,
+        customer_address=customer.address,
+        customer_phone=customer.phone,
+        customer_pan=customer.pan_no,
+        invoice_date=today,
+        invoice_date_bs=bs_string(today) or "",
+        is_vat_invoice=totals.add_vat,
+        subtotal=totals.subtotal,
+        discount_amount=totals.discount_amount,
+        taxable_amount=totals.taxable_amount,
+        vat_rate=totals.vat_rate,
+        vat_amount=totals.vat_amount,
+        round_off=totals.round_off,
+        total=totals.total,
+        amount_in_words=amount_in_words(totals.total),
+        notes=notes,
+        vat_note="" if totals.add_vat else (vat_note or "").strip()[:255],
+        issued_by=user,
+    )
+    invoice.invoice_no = f"DRAFT-{invoice.pk:04d}"
+    invoice.save(update_fields=["invoice_no"])
+    InvoiceOrder.objects.bulk_create(
+        InvoiceOrder(invoice=invoice, order=o, is_active=False) for o in found
+    )
+    InvoiceLine.objects.bulk_create(_bill_lines(invoice, found))
+
+    numbers = [o.order_no for o in found]
+    log_activity(
+        user,
+        "invoice.draft_saved",
+        invoice,
+        message=f"Draft total {invoice.total} for {orders_label(numbers)}",
+        request=request,
+    )
+    return invoice
+
+
+@transaction.atomic
+def update_draft_bill(
+    *,
+    invoice: Invoice,
+    orders: Any,
+    user: Any,
+    customer: Any | None = None,
+    add_vat: bool | None = None,
+    vat_note: str = "",
+    notes: str = "",
+    request: Any = None,
+) -> Invoice:
+    """Update a draft invoice's customer, orders, VAT setting or notes."""
+    from apps.customers.models import Customer
+
+    invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
+    if invoice.status != InvoiceStatus.DRAFT:
+        raise BusinessError("Only draft invoices can be edited.")
+    target_customer = Customer.objects.select_for_update().get(
+        pk=(customer.pk if customer is not None else invoice.customer_id)
+    )
+    found = billable_orders(target_customer, orders, lock=True)
+    totals = bill_totals(target_customer, found, add_vat)
+    today = local_today()
+
+    invoice.order = found[0]
+    invoice.customer = target_customer
+    invoice.customer_name = target_customer.name
+    invoice.customer_address = target_customer.address
+    invoice.customer_phone = target_customer.phone
+    invoice.customer_pan = target_customer.pan_no
+    invoice.invoice_date = today
+    invoice.invoice_date_bs = bs_string(today) or ""
+    invoice.is_vat_invoice = totals.add_vat
+    invoice.subtotal = totals.subtotal
+    invoice.discount_amount = totals.discount_amount
+    invoice.taxable_amount = totals.taxable_amount
+    invoice.vat_rate = totals.vat_rate
+    invoice.vat_amount = totals.vat_amount
+    invoice.round_off = totals.round_off
+    invoice.total = totals.total
+    invoice.amount_in_words = amount_in_words(totals.total)
+    invoice.notes = notes
+    invoice.vat_note = "" if totals.add_vat else (vat_note or "").strip()[:255]
+    invoice.save()
+
+    invoice.order_links.all().delete()
+    InvoiceOrder.objects.bulk_create(
+        InvoiceOrder(invoice=invoice, order=o, is_active=False) for o in found
+    )
+    invoice.lines.all().delete()
+    InvoiceLine.objects.bulk_create(_bill_lines(invoice, found))
+
+    log_activity(
+        user,
+        "invoice.draft_updated",
+        invoice,
+        message=f"Draft updated (total {invoice.total})",
+        request=request,
+    )
+    return invoice
+
+
+@transaction.atomic
+def issue_draft_bill(*, invoice: Invoice, user: Any, request: Any = None) -> Invoice:
+    """Convert a draft invoice into an official issued invoice with a fiscal-year number."""
+    from apps.customers.models import Customer
+
+    invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
+    if invoice.status != InvoiceStatus.DRAFT:
+        raise BusinessError("Only draft invoices can be issued.")
+
+    customer = Customer.objects.select_for_update().get(pk=invoice.customer_id)
+    order_ids = list(invoice.order_links.values_list("order_id", flat=True))
+    found = billable_orders(customer, order_ids, lock=True)
+    totals = bill_totals(customer, found, invoice.is_vat_invoice)
+    today = local_today()
+    allocated = next_number(DocType.INVOICE, today)
+
+    invoice.invoice_no = allocated.number
+    invoice.fiscal_year = allocated.fiscal_year
+    invoice.sequence = allocated.sequence
+    invoice.status = InvoiceStatus.ISSUED
+    invoice.order = found[0]
+    invoice.customer_name = customer.name
+    invoice.customer_address = customer.address
+    invoice.customer_phone = customer.phone
+    invoice.customer_pan = customer.pan_no
+    invoice.invoice_date = today
+    invoice.invoice_date_bs = bs_string(today) or ""
+    invoice.is_vat_invoice = totals.add_vat
+    invoice.subtotal = totals.subtotal
+    invoice.discount_amount = totals.discount_amount
+    invoice.taxable_amount = totals.taxable_amount
+    invoice.vat_rate = totals.vat_rate
+    invoice.vat_amount = totals.vat_amount
+    invoice.round_off = totals.round_off
+    invoice.total = totals.total
+    invoice.amount_in_words = amount_in_words(totals.total)
+    invoice.issued_by = user
+    invoice.print_count = 0
+    invoice.last_printed_at = None
+    invoice.save()
+
+    invoice.order_links.update(is_active=True)
+    invoice.lines.all().delete()
+    InvoiceLine.objects.bulk_create(_bill_lines(invoice, found))
+    _post_issued_ledger(invoice, found, today, user)
+
+    numbers = [o.order_no for o in found]
+    log_activity(
+        user,
+        "invoice.issued",
+        invoice,
+        message=f"Draft issued as {invoice.invoice_no} for {orders_label(numbers)}",
+        request=request,
+    )
+    return invoice
+
+
+@transaction.atomic
+def delete_draft_bill(*, invoice: Invoice, user: Any, request: Any = None) -> None:
+    """Delete an unissued draft invoice. Issued invoices are never deleted."""
+    invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
+    if invoice.status != InvoiceStatus.DRAFT:
+        raise BusinessError("Issued or cancelled invoices cannot be deleted; cancel them instead.")
+    log_activity(
+        user,
+        "invoice.draft_deleted",
+        invoice,
+        message=f"Draft {invoice.invoice_no} deleted",
+        request=request,
+    )
+    invoice.delete()
 
 
 def issue_invoice(
@@ -402,6 +609,8 @@ def cancel_invoice(*, invoice: Invoice, user: Any, reason: str, request: Any = N
     """
     reason = _require_reason(reason)
     invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
+    if invoice.status == InvoiceStatus.DRAFT:
+        raise BusinessError("Draft invoices are not issued yet; delete the draft instead.")
     if invoice.status == InvoiceStatus.CANCELLED:
         raise BusinessError("This invoice is already cancelled.")
     invoice.status = InvoiceStatus.CANCELLED
@@ -449,7 +658,10 @@ def cancel_invoice(*, invoice: Invoice, user: Any, reason: str, request: Any = N
 
 @transaction.atomic
 def record_invoice_print(*, invoice: Invoice, user: Any, size: str, request: Any = None) -> int:
-    """Count a print. Returns the new print count (1 = original, 2+ = copies)."""
+    """Count a print. Returns the new print count (1 = original, 2+ = copies).
+    Draft invoices are never counted as official prints."""
+    if invoice.status == InvoiceStatus.DRAFT:
+        return 0
     Invoice.objects.filter(pk=invoice.pk).update(
         print_count=F("print_count") + 1, last_printed_at=timezone.now()
     )

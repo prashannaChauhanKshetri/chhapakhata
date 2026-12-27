@@ -53,6 +53,7 @@ EDITABLE_STATUSES = {
     OrderStatus.CONFIRMED,
     OrderStatus.IN_PRODUCTION,
     OrderStatus.READY,
+    OrderStatus.DELIVERED,
 }
 
 
@@ -751,3 +752,59 @@ def deliver_order(
     refresh_order_status(order)
     log_activity(user, "order.delivered", order, request=request)
     return {"order": order, "invoice": invoice, "payment": received}
+
+
+@transaction.atomic
+def duplicate_order(
+    *,
+    order: Order,
+    customer: Any | None = None,
+    user: Any,
+    confirm: bool = False,
+    request: Any = None,
+) -> Order:
+    """Copy an order or quotation (its items, add-ons, discount and VAT choice)
+    to the same customer or another customer as a fresh quotation (or confirmed order)."""
+    target_customer = customer or order.customer
+    items = [
+        ItemInput(
+            media_type=item.media_type,
+            media_name="" if item.media_type_id else item.media_name,
+            width=item.width,
+            height=item.height,
+            unit=item.unit,
+            quantity=item.quantity,
+            description=item.description,
+            finishing=item.finishing,
+            design_file_ref=item.design_file_ref,
+            rate=item.rate if item.rate_source != RateSource.CARD else None,
+            addons=[
+                AddOnInput(addon=addon.addon, quantity=addon.quantity)
+                for addon in item.addons.select_related("addon").all()
+                if addon.addon_id is not None
+            ],
+        )
+        for item in order.items.prefetch_related("addons__addon").order_by("line_no")
+    ]
+    data = OrderInput(
+        items=items,
+        discount_type=order.discount_type,
+        discount_value=order.discount_value,
+        add_vat=order.vat_rate > 0,
+    )
+    copied = create_order(
+        customer=target_customer,
+        user=user,
+        data=data,
+        confirm=confirm,
+        notes=order.notes,
+        request=request,
+    )
+    log_activity(
+        user,
+        "order.duplicated",
+        copied,
+        message=f"Copied from {order.order_no} for {target_customer.name}",
+        request=request,
+    )
+    return copied

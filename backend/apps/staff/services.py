@@ -124,6 +124,14 @@ def check_balance_change(staff: Staff, year: int | None, month: int | None) -> N
 
 
 @dataclass
+class PriorUnpaidMonth:
+    year: int
+    month: int
+    label: str
+    amount: Decimal
+
+
+@dataclass
 class MonthSheet:
     """One worker's salary for one BS month: live figures, or the paid record's."""
 
@@ -156,31 +164,55 @@ class MonthSheet:
     #: Days of the month still to come (their attendance is not known yet).
     days_ahead: int = 0
     notes: list[str] = field(default_factory=list)
+    prior_unpaid_months: list[PriorUnpaidMonth] = field(default_factory=list)
 
     @property
     def label(self) -> str:
         return month_label(self.bs_year, self.bs_month)
 
+    @property
+    def previous_unpaid_total(self) -> Decimal:
+        return sum((month.amount for month in self.prior_unpaid_months), ZERO)
 
-def month_sheet(staff: Staff, bs_year: int, bs_month: int) -> MonthSheet:
+    @property
+    def total_outstanding(self) -> Decimal:
+        current = self.payment.unpaid_balance if self.payment is not None else self.net
+        return self.previous_unpaid_total + current
+
+
+def month_sheet(
+    staff: Staff,
+    bs_year: int,
+    bs_month: int,
+    *,
+    _records: tuple[list[tuple[dt.date, str]], list[StaffAdvance], SalaryPayment | None]
+    | None = None,
+) -> MonthSheet:
     start, end = month_bounds(bs_year, bs_month)
     days = (end - start).days + 1
     settled = settled_until(staff)
     first = max(start, staff.joined_on, settled + dt.timedelta(days=1) if settled else start)
     last = min(end, staff.left_on) if staff.left_on else end
 
-    exceptions = list(
-        Attendance.objects.filter(staff=staff, date__range=(first, last)).values_list(
-            "date", "kind"
+    if _records is None:
+        exceptions = list(
+            Attendance.objects.filter(staff=staff, date__range=(first, last)).values_list(
+                "date", "kind"
+            )
         )
-    )
+        advances = list(StaffAdvance.objects.filter(staff=staff, date__range=(start, end)))
+        payment = SalaryPayment.objects.filter(
+            staff=staff, bs_year=bs_year, bs_month=bs_month
+        ).first()
+    else:
+        all_exceptions, all_advances, payment = _records
+        exceptions = [(day, kind) for day, kind in all_exceptions if first <= day <= last]
+        advances = [advance for advance in all_advances if start <= advance.date <= end]
     absent = sorted(d for d, k in exceptions if k == AttendanceKind.ABSENT and not is_holiday(d))
     worked = sorted(
         d for d, k in exceptions if k == AttendanceKind.WORKED_HOLIDAY and is_holiday(d)
     )
-    advances = list(StaffAdvance.objects.filter(staff=staff, date__range=(start, end)))
     advances_total = sum((a.amount for a in advances), ZERO)
-    payment = SalaryPayment.objects.filter(staff=staff, bs_year=bs_year, bs_month=bs_month).first()
     today = local_today()
     days_ahead = max((last - max(today, first - dt.timedelta(days=1))).days, 0)
 
@@ -205,7 +237,7 @@ def month_sheet(staff: Staff, bs_year: int, bs_month: int) -> MonthSheet:
             earned=payment.earned,
             advances=advances,
             advances_total=payment.advances,
-            net=payment.net_paid,
+            net=payment.net_paid + payment.unpaid_balance,
             carry_forward=payment.carried_forward,
             payment=payment,
             opening_balance=payment.opening_balance,
@@ -272,24 +304,114 @@ def month_sheet(staff: Staff, bs_year: int, bs_month: int) -> MonthSheet:
 
 def staff_for_month(bs_year: int, bs_month: int) -> list[Staff]:
     """Workers employed on any day of the month, already paid for it, or with an advance
-    in it (e.g. one carried over after they left, which they still owe)."""
+    in it (e.g. one carried over after they left, which they still owe), plus workers with an
+    opening balance due this month."""
     start, end = month_bounds(bs_year, bs_month)
+    balance_year, balance_month = previous_month(bs_year, bs_month)
     paid = SalaryPayment.objects.filter(bs_year=bs_year, bs_month=bs_month).values("staff")
     owing = StaffAdvance.objects.filter(date__range=(start, end)).values("staff")
+    opening_due = Staff.objects.filter(
+        balance_year=balance_year,
+        balance_month=balance_month,
+        opening_balance__gt=ZERO,
+    ).values("pk")
     working = Q(joined_on__lte=end) & (Q(left_on__isnull=True) | Q(left_on__gte=start))
     paid_ids = set(paid.values_list("staff", flat=True))
     return [
         staff
-        for staff in Staff.objects.filter(working | Q(pk__in=paid) | Q(pk__in=owing)).order_by(
-            "name"
-        )
+        for staff in Staff.objects.filter(
+            working | Q(pk__in=paid) | Q(pk__in=owing) | Q(pk__in=opening_due)
+        ).order_by("name")
         # A month wholly covered by the opening balance has nothing to pay.
         if staff.pk in paid_ids or not ((settled := settled_until(staff)) and settled >= end)
     ]
 
 
 def payroll(bs_year: int, bs_month: int) -> list[MonthSheet]:
-    return [month_sheet(s, bs_year, bs_month) for s in staff_for_month(bs_year, bs_month)]
+    start, _ = month_bounds(bs_year, bs_month)
+    staff = staff_for_month(bs_year, bs_month)
+    staff_ids = {worker.pk for worker in staff}
+    former = Staff.objects.filter(left_on__lt=start).exclude(pk__in=staff_ids).order_by("name")
+    rows = [month_sheet(worker, bs_year, bs_month) for worker in staff]
+    for row in rows:
+        row.prior_unpaid_months = unpaid_salary_months_before(row.staff, bs_year, bs_month)
+    for worker in former:
+        prior = unpaid_salary_months_before(worker, bs_year, bs_month)
+        if prior:
+            row = month_sheet(worker, bs_year, bs_month)
+            row.prior_unpaid_months = prior
+            rows.append(row)
+    return sorted(rows, key=lambda row: row.staff.name.casefold())
+
+
+def unpaid_salary_months_before(
+    staff: Staff, bs_year: int, bs_month: int
+) -> list[PriorUnpaidMonth]:
+    """Unpaid, completed salary months before the selected month."""
+    selected_start, _ = month_bounds(bs_year, bs_month)
+    settled = settled_until(staff)
+    first = max(staff.joined_on, settled + dt.timedelta(days=1) if settled else staff.joined_on)
+    last = selected_start - dt.timedelta(days=1)
+    if first > last:
+        return []
+
+    attendance_by_month: dict[tuple[int, int], list[tuple[dt.date, str]]] = {}
+    for day, kind in Attendance.objects.filter(staff=staff, date__range=(first, last)).values_list(
+        "date", "kind"
+    ):
+        attendance_by_month.setdefault(month_of(day), []).append((day, kind))
+
+    advances_by_month: dict[tuple[int, int], list[StaffAdvance]] = {}
+    for advance in StaffAdvance.objects.filter(staff=staff, date__range=(first, last)):
+        advances_by_month.setdefault(month_of(advance.date), []).append(advance)
+
+    paid_months = {
+        (payment.bs_year, payment.bs_month): payment
+        for payment in SalaryPayment.objects.filter(staff=staff, bs_year__lte=bs_year)
+        if (payment.bs_year, payment.bs_month) < (bs_year, bs_month)
+    }
+
+    months: list[PriorUnpaidMonth] = []
+    year, month = month_of(first)
+    while (year, month) < (bs_year, bs_month):
+        key = (year, month)
+        if key in paid_months:
+            paid = paid_months[key]
+            if paid.unpaid_balance > ZERO:
+                months.append(
+                    PriorUnpaidMonth(
+                        year=year,
+                        month=month,
+                        label=month_label(year, month),
+                        amount=paid.unpaid_balance,
+                    )
+                )
+        else:
+            sheet = month_sheet(
+                staff,
+                year,
+                month,
+                _records=(
+                    attendance_by_month.get(key, []),
+                    advances_by_month.get(key, []),
+                    None,
+                ),
+            )
+            if (
+                sheet.days_ahead == 0
+                and (sheet.days_employed > 0 or sheet.opening_balance > ZERO)
+                and sheet.net > ZERO
+            ):
+                months.append(
+                    PriorUnpaidMonth(
+                        year=year,
+                        month=month,
+                        label=sheet.label,
+                        amount=sheet.net,
+                    )
+                )
+        year, month = next_month(year, month)
+    return months
 
 
 # -- Guards ---------------------------------------------------------------------------
@@ -560,6 +682,7 @@ def pay_salary(
     bs_month: int,
     paid_on: dt.date,
     mode: str,
+    amount: Decimal | None = None,
     note: str = "",
     user: Any,
     request: Any = None,
@@ -600,6 +723,21 @@ def pay_salary(
                 }
             )
 
+    if amount is None:
+        paid_amount = sheet.net
+    else:
+        paid_amount = q2(amount)
+        if sheet.net == ZERO:
+            if paid_amount != ZERO:
+                raise ValidationError({"amount": "Nothing is payable for this month."})
+        elif paid_amount <= ZERO:
+            raise ValidationError({"amount": "The payment amount must be greater than zero."})
+        elif paid_amount > sheet.net:
+            raise ValidationError(
+                {"amount": f"Cannot pay more than {format_npr(sheet.net)} for this month."}
+            )
+    unpaid = q2(sheet.net - paid_amount)
+
     payment = SalaryPayment.objects.create(
         staff=staff,
         bs_year=bs_year,
@@ -617,7 +755,8 @@ def pay_salary(
         earned=sheet.earned,
         advances=sheet.advances_total,
         opening_balance=sheet.opening_balance,
-        net_paid=sheet.net,
+        net_paid=paid_amount,
+        unpaid_balance=unpaid,
         carried_forward=sheet.carry_forward,
         paid_on=paid_on,
         mode=mode,
@@ -633,15 +772,144 @@ def pay_salary(
             given_by=user,
             carried_from=payment,
         )
+    detail = (
+        f"Partial salary {format_npr(payment.net_paid)} paid to {staff.name} for "
+        f"{month_label(bs_year, bs_month)} ({format_npr(unpaid)} remaining)"
+        if unpaid > ZERO
+        else f"Salary {format_npr(payment.net_paid)} paid to {staff.name} for "
+        f"{month_label(bs_year, bs_month)}"
+    )
+    log_activity(user, "staff.salary_paid", staff, detail, request=request)
+    return payment
+
+
+@transaction.atomic
+def settle_salary_balance(
+    *,
+    payment: SalaryPayment,
+    amount: Decimal,
+    paid_on: dt.date,
+    mode: str,
+    note: str = "",
+    user: Any,
+    request: Any = None,
+) -> SalaryPayment:
+    """Record an additional payment toward a partially paid salary month."""
+    payment = SalaryPayment.objects.select_for_update().select_related("staff").get(pk=payment.pk)
+    if payment.unpaid_balance <= ZERO:
+        raise ValidationError({"amount": "This month's salary is already paid in full."})
+    if paid_on > local_today():
+        raise ValidationError({"paid_on": "The payment date cannot be in the future."})
+    paid_amount = q2(amount)
+    if paid_amount <= ZERO:
+        raise ValidationError({"amount": "The payment amount must be greater than zero."})
+    if paid_amount > payment.unpaid_balance:
+        raise ValidationError(
+            {
+                "amount": f"Cannot pay more than the remaining balance of "
+                f"{format_npr(payment.unpaid_balance)}."
+            }
+        )
+
+    payment.net_paid = q2(payment.net_paid + paid_amount)
+    payment.unpaid_balance = q2(payment.unpaid_balance - paid_amount)
+    payment.paid_on = paid_on
+    payment.mode = mode
+    clean_note = note.strip()
+    if clean_note:
+        payment.note = f"{payment.note}; {clean_note}".strip("; ")[:200]
+    payment.save(
+        update_fields=["net_paid", "unpaid_balance", "paid_on", "mode", "note", "updated_at"]
+    )
+
+    label = month_label(payment.bs_year, payment.bs_month)
+    status_note = (
+        f"({format_npr(payment.unpaid_balance)} remaining)"
+        if payment.unpaid_balance > ZERO
+        else "(balance settled)"
+    )
     log_activity(
         user,
         "staff.salary_paid",
-        staff,
-        f"Salary {format_npr(payment.net_paid)} paid to {staff.name} for "
-        f"{month_label(bs_year, bs_month)}",
+        payment.staff,
+        f"Remaining salary {format_npr(paid_amount)} paid to {payment.staff.name} for "
+        f"{label} {status_note}",
         request=request,
     )
     return payment
+
+
+@transaction.atomic
+def pay_previous_salary(
+    *,
+    staff: Staff,
+    before_year: int,
+    before_month: int,
+    amount: Decimal,
+    paid_on: dt.date,
+    mode: str,
+    note: str = "",
+    user: Any,
+    request: Any = None,
+) -> list[SalaryPayment]:
+    """Pay part or all of a worker's unpaid salary from earlier months, oldest first."""
+    staff = Staff.objects.select_for_update().get(pk=staff.pk)
+    if paid_on > local_today():
+        raise ValidationError({"paid_on": "The payment date cannot be in the future."})
+    remaining = q2(amount)
+    if remaining <= ZERO:
+        raise ValidationError({"amount": "The payment amount must be greater than zero."})
+
+    prior = unpaid_salary_months_before(staff, before_year, before_month)
+    total_prior = sum((m.amount for m in prior), ZERO)
+    if total_prior <= ZERO:
+        raise ValidationError({"amount": "There is no previous unpaid salary to pay."})
+    if remaining > total_prior:
+        raise ValidationError(
+            {
+                "amount": (
+                    f"Cannot pay more than the previous unpaid total of "
+                    f"{format_npr(total_prior)}."
+                )
+            }
+        )
+
+    updated: list[SalaryPayment] = []
+    for item in prior:
+        if remaining <= ZERO:
+            break
+        take = min(remaining, item.amount)
+        existing = SalaryPayment.objects.filter(
+            staff=staff, bs_year=item.year, bs_month=item.month
+        ).first()
+        if existing is not None:
+            updated.append(
+                settle_salary_balance(
+                    payment=existing,
+                    amount=take,
+                    paid_on=paid_on,
+                    mode=mode,
+                    note=note,
+                    user=user,
+                    request=request,
+                )
+            )
+        else:
+            updated.append(
+                pay_salary(
+                    staff=staff,
+                    bs_year=item.year,
+                    bs_month=item.month,
+                    amount=take,
+                    paid_on=paid_on,
+                    mode=mode,
+                    note=note,
+                    user=user,
+                    request=request,
+                )
+            )
+        remaining = q2(remaining - take)
+    return updated
 
 
 @transaction.atomic

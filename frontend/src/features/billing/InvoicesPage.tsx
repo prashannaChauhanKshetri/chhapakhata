@@ -50,6 +50,7 @@ export default function InvoicesPage() {
               onChange={(v) => list.setFilter('status', v === 'all' ? null : v)}
               data={[
                 { value: 'all', label: t('All') },
+                { value: 'draft', label: t('Drafts') },
                 { value: 'issued', label: t('Issued') },
                 { value: 'cancelled', label: t('Cancelled') },
               ]}

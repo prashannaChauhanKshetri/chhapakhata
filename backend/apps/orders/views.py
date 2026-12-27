@@ -159,6 +159,7 @@ class OrderViewSet(
         "details": Perm.ORDERS_MANAGE,
         "print_orders": Perm.DOCUMENTS_ISSUE,
         "invoice": Perm.DOCUMENTS_ISSUE,
+        "duplicate": Perm.ORDERS_MANAGE,
         "quotation_pdf": Perm.DOCUMENTS_ISSUE,
         "job_tickets_pdf": Perm.PRODUCTION_VIEW,
     }
@@ -370,6 +371,27 @@ class OrderViewSet(
         """Confirm a quotation; opens one production job per item."""
         order = services.confirm_order(order=self.get_object(), user=request.user, request=request)
         return self._detail(order)
+
+    @extend_schema(responses={201: OrderDetailSerializer})
+    @action(detail=True, methods=["post"])
+    def duplicate(self, request, pk=None):
+        """Copy this order or quotation to the same or another customer as a new quotation."""
+        source = self.get_object()
+        customer_id = request.data.get("customer")
+        target = Customer.objects.get(pk=customer_id) if customer_id else source.customer
+        copied = services.duplicate_order(
+            order=source,
+            customer=target,
+            user=request.user,
+            confirm=bool(request.data.get("confirm", False)),
+            request=request,
+        )
+        return Response(
+            OrderDetailSerializer(
+                self.get_queryset().get(pk=copied.pk), context={"request": request}
+            ).data,
+            status=status.HTTP_201_CREATED,
+        )
 
     @extend_schema(request=OrderMaterialsWriteSerializer, responses=OrderDetailSerializer)
     @action(detail=True, methods=["post"])

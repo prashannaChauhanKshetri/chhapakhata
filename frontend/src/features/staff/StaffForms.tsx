@@ -413,20 +413,42 @@ function PaySalaryForm({
   const { t } = useTranslation();
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
+  const fullNet = toNumber(sheet.net);
   const form = useForm({
     initialValues: {
+      amount: fullNet as number | string,
       paid_on: todayISO(),
       mode: 'cash' as components['schemas']['ModeEnum'],
       note: '',
     },
+    validate: {
+      amount: (v) => {
+        const n = Number(v);
+        if (fullNet === 0) return n === 0 ? null : t('Nothing is payable for this month');
+        if (!Number.isFinite(n) || n <= 0) return t('Enter an amount greater than zero');
+        if (n > fullNet) return t('Cannot exceed {{max}}', { max: formatNPR(fullNet) });
+        return null;
+      },
+    },
   });
+
+  const payAmount = Number(form.values.amount) || 0;
+  const remaining = Math.max(0, fullNet - payAmount);
 
   const submit = form.onSubmit(async (values) => {
     setBusy(true);
     try {
       const payment = await unwrap(
         api.POST('/api/v1/salary/pay/', {
-          body: { staff: sheet.staff.id, year, month, ...values },
+          body: {
+            staff: sheet.staff.id,
+            year,
+            month,
+            amount: Number(values.amount).toFixed(2),
+            paid_on: values.paid_on,
+            mode: values.mode,
+            note: values.note,
+          },
         }),
       );
       await client.invalidateQueries({ queryKey: ['staff'] });
@@ -452,7 +474,7 @@ function PaySalaryForm({
     <form onSubmit={submit} noValidate>
       <Stack gap="sm">
         <Group justify="space-between" align="baseline">
-          <Text c="dimmed">{t('To pay')}</Text>
+          <Text c="dimmed">{t('Net payable')}</Text>
           <Money value={sheet.net} fz={26} fw={700} />
         </Group>
         <Text size="sm" c="dimmed">
@@ -469,6 +491,22 @@ function PaySalaryForm({
             {note}
           </Alert>
         ))}
+        <NumberInput
+          label={t('Amount to pay (Rs)')}
+          description={
+            remaining > 0
+              ? t('Remaining unpaid balance carried forward: {{amount}}', {
+                  amount: formatNPR(remaining),
+                })
+              : t('Enter a lower amount to record a partial salary payment')
+          }
+          min={0}
+          max={fullNet}
+          thousandSeparator=","
+          decimalScale={2}
+          inputWrapperOrder={['label', 'input', 'description', 'error']}
+          {...form.getInputProps('amount')}
+        />
         <OrderDateField
           label={t('Paid on')}
           value={form.values.paid_on}
@@ -497,7 +535,131 @@ function PaySalaryForm({
             {t('Cancel')}
           </Button>
           <Button type="submit" loading={busy}>
-            {t('Pay {{amount}}', { amount: formatNPR(sheet.net) })}
+            {t('Pay {{amount}}', { amount: formatNPR(payAmount) })}
+          </Button>
+        </Group>
+      </Stack>
+    </form>
+  );
+}
+
+function SettleSalaryForm({
+  sheet,
+  label,
+  onDone,
+}: {
+  sheet: MonthSheet;
+  label: string;
+  onDone: () => void;
+}) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const payment = sheet.payment!;
+  const unpaid = toNumber((payment as { unpaid_balance?: string }).unpaid_balance ?? 0);
+  const form = useForm({
+    initialValues: {
+      amount: unpaid as number | string,
+      paid_on: todayISO(),
+      mode: 'cash' as components['schemas']['ModeEnum'],
+      note: '',
+    },
+    validate: {
+      amount: (v) => {
+        const n = Number(v);
+        if (!Number.isFinite(n) || n <= 0) return t('Enter an amount greater than zero');
+        if (n > unpaid) return t('Cannot exceed {{max}}', { max: formatNPR(unpaid) });
+        return null;
+      },
+    },
+  });
+
+  const payAmount = Number(form.values.amount) || 0;
+  const remainingAfter = Math.max(0, unpaid - payAmount);
+
+  const submit = form.onSubmit(async (values) => {
+    setBusy(true);
+    try {
+      await unwrap(
+        api.POST('/api/v1/salary-payments/{id}/pay-remaining/' as never, {
+          params: { path: { id: payment.id } },
+          body: {
+            amount: Number(values.amount).toFixed(2),
+            paid_on: values.paid_on,
+            mode: values.mode,
+            note: values.note,
+          },
+        } as never),
+      );
+      await client.invalidateQueries({ queryKey: ['staff'] });
+      notifySuccess(
+        t('{{amount}} paid toward {{name}}’s {{month}} balance', {
+          amount: formatNPR(payAmount),
+          name: sheet.staff.name,
+          month: label,
+        }),
+      );
+      onDone();
+    } catch (e) {
+      handleFormError(e, form);
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  return (
+    <form onSubmit={submit} noValidate>
+      <Stack gap="sm">
+        <Group justify="space-between" align="baseline">
+          <Text c="dimmed">{t('Remaining unpaid balance')}</Text>
+          <Money value={unpaid} fz={24} fw={700} />
+        </Group>
+        <Text size="sm" c="dimmed">
+          {t('Paid so far: {{paid}} of {{total}}', {
+            paid: formatNPR(payment.net_paid),
+            total: formatNPR(toNumber(payment.net_paid) + unpaid),
+          })}
+        </Text>
+        <NumberInput
+          label={t('Amount to pay (Rs)')}
+          description={
+            remainingAfter > 0
+              ? t('Remaining after this payment: {{amount}}', {
+                  amount: formatNPR(remainingAfter),
+                })
+              : t('Settles the month in full')
+          }
+          min={0.01}
+          max={unpaid}
+          thousandSeparator=","
+          decimalScale={2}
+          inputWrapperOrder={['label', 'input', 'description', 'error']}
+          {...form.getInputProps('amount')}
+        />
+        <OrderDateField
+          label={t('Paid on')}
+          value={form.values.paid_on}
+          onChange={(ad) => form.setFieldValue('paid_on', ad)}
+          error={form.errors.paid_on}
+          showHint={false}
+        />
+        <div>
+          <Text size="sm" fw={500} mb={4}>
+            {t('Paid by')}
+          </Text>
+          <SegmentedControl
+            fullWidth
+            data={PAYMENT_MODES.map((m) => ({ ...m, label: t(m.label) }))}
+            {...form.getInputProps('mode')}
+          />
+        </div>
+        <TextInput label={t('Note')} placeholder={t('Optional')} {...form.getInputProps('note')} />
+        <Group justify="flex-end" gap="xs">
+          <Button variant="default" onClick={onDone}>
+            {t('Cancel')}
+          </Button>
+          <Button type="submit" loading={busy}>
+            {t('Pay {{amount}}', { amount: formatNPR(payAmount) })}
           </Button>
         </Group>
       </Stack>
@@ -518,4 +680,159 @@ export function openPaySalary(sheet: MonthSheet, year: number, month: number, la
       />
     ),
   });
+}
+
+export function openSettleSalary(sheet: MonthSheet, label: string) {
+  const id = modals.open({
+    title: `${sheet.staff.name} · ${label}`,
+    children: <SettleSalaryForm sheet={sheet} label={label} onDone={() => modals.close(id)} />,
+  });
+}
+
+function PayPreviousSalaryForm({
+  sheet,
+  year,
+  month,
+  onDone,
+}: {
+  sheet: MonthSheet;
+  year: number;
+  month: number;
+  onDone: () => void;
+}) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const totalPrevious = toNumber(sheet.previous_unpaid_total);
+  const form = useForm({
+    initialValues: {
+      amount: totalPrevious as number | string,
+      paid_on: todayISO(),
+      mode: 'cash' as components['schemas']['ModeEnum'],
+      note: '',
+    },
+    validate: {
+      amount: (v) => {
+        const n = Number(v);
+        if (!Number.isFinite(n) || n <= 0) return t('Enter an amount greater than zero');
+        if (n > totalPrevious) return t('Cannot exceed {{max}}', { max: formatNPR(totalPrevious) });
+        return null;
+      },
+    },
+  });
+
+  const payAmount = Number(form.values.amount) || 0;
+  const remainingAfter = Math.max(0, totalPrevious - payAmount);
+
+  const submit = form.onSubmit(async (values) => {
+    setBusy(true);
+    try {
+      await unwrap(
+        api.POST('/api/v1/salary/pay-previous/' as never, {
+          body: {
+            staff: sheet.staff.id,
+            year,
+            month,
+            amount: Number(values.amount).toFixed(2),
+            paid_on: values.paid_on,
+            mode: values.mode,
+            note: values.note,
+          },
+        } as never),
+      );
+      await client.invalidateQueries({ queryKey: ['staff'] });
+      notifySuccess(
+        t('{{amount}} paid toward {{name}}’s previous unpaid salary', {
+          amount: formatNPR(payAmount),
+          name: sheet.staff.name,
+        }),
+      );
+      onDone();
+    } catch (e) {
+      handleFormError(e, form);
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  return (
+    <form onSubmit={submit} noValidate>
+      <Stack gap="sm">
+        <Group justify="space-between" align="baseline">
+          <Text c="dimmed">{t('Previous unpaid total')}</Text>
+          <Money value={totalPrevious} fz={24} fw={700} />
+        </Group>
+        <Stack gap={4}>
+          {sheet.prior_unpaid_months.map((m) => (
+            <Group key={`${m.year}-${m.month}`} justify="space-between">
+              <Text size="sm" c="dimmed">
+                {m.label}
+              </Text>
+              <Money value={m.amount} size="sm" />
+            </Group>
+          ))}
+        </Stack>
+        <NumberInput
+          label={t('Amount to pay (Rs)')}
+          description={
+            remainingAfter > 0
+              ? t('Remaining previous unpaid after this payment: {{amount}}', {
+                  amount: formatNPR(remainingAfter),
+                })
+              : t('Settles all earlier unpaid months in full')
+          }
+          min={0.01}
+          max={totalPrevious}
+          thousandSeparator=","
+          decimalScale={2}
+          inputWrapperOrder={['label', 'input', 'description', 'error']}
+          {...form.getInputProps('amount')}
+        />
+        <OrderDateField
+          label={t('Paid on')}
+          value={form.values.paid_on}
+          onChange={(ad) => form.setFieldValue('paid_on', ad)}
+          error={form.errors.paid_on}
+          showHint={false}
+        />
+        <div>
+          <Text size="sm" fw={500} mb={4}>
+            {t('Paid by')}
+          </Text>
+          <SegmentedControl
+            fullWidth
+            data={PAYMENT_MODES.map((m) => ({ ...m, label: t(m.label) }))}
+            {...form.getInputProps('mode')}
+          />
+        </div>
+        <TextInput label={t('Note')} placeholder={t('Optional')} {...form.getInputProps('note')} />
+        <Group justify="flex-end" gap="xs">
+          <Button variant="default" onClick={onDone}>
+            {t('Cancel')}
+          </Button>
+          <Button type="submit" loading={busy}>
+            {t('Pay {{amount}}', { amount: formatNPR(payAmount) })}
+          </Button>
+        </Group>
+      </Stack>
+    </form>
+  );
+}
+
+export function openPayPreviousSalary(sheet: MonthSheet, year: number, month: number) {
+  const id = modals.open({
+    title: `${sheet.staff.name} · ${tSafe('Previous unpaid salary')}`,
+    children: (
+      <PayPreviousSalaryForm
+        sheet={sheet}
+        year={year}
+        month={month}
+        onDone={() => modals.close(id)}
+      />
+    ),
+  });
+}
+
+function tSafe(label: string) {
+  return label;
 }

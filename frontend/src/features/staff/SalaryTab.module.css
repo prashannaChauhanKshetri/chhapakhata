@@ -1,5 +1,17 @@
 /* The salary month: the rules list under the table. */
 
+.charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
+}
+
+@mixin smaller-than $mantine-breakpoint-sm {
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .rules {
   margin: 0;
   padding-left: 18px;

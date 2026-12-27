@@ -24,9 +24,11 @@ from .serializers import (
     MarkAttendanceSerializer,
     MonthRangeSerializer,
     MonthRegisterSerializer,
+    PayPreviousSalarySerializer,
     PayrollSerializer,
     PaySalarySerializer,
     SalaryPaymentSerializer,
+    SettleSalarySerializer,
     StaffAdvanceSerializer,
     StaffMonthSerializer,
     StaffSerializer,
@@ -240,7 +242,9 @@ class SalaryView(APIView):
             **_neighbours(year, month),
             "rows": rows,
             "total_net": sum((r.net for r in rows), Decimal("0")),
-            "total_paid": sum((r.net for r in rows if r.payment), Decimal("0")),
+            "total_paid": sum((r.payment.net_paid for r in rows if r.payment), Decimal("0")),
+            "total_previous_unpaid": sum((r.previous_unpaid_total for r in rows), Decimal("0")),
+            "total_outstanding": sum((r.total_outstanding for r in rows), Decimal("0")),
         }
         return Response(PayrollSerializer(data).data)
 
@@ -279,6 +283,7 @@ class PaySalaryView(APIView):
             staff=data["staff"],
             bs_year=data["year"],
             bs_month=data["month"],
+            amount=data.get("amount"),
             paid_on=data["paid_on"],
             mode=data["mode"],
             note=data["note"],
@@ -288,12 +293,55 @@ class PaySalaryView(APIView):
         return Response(SalaryPaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
 
 
+class PayPreviousSalaryView(APIView):
+    required_perms = Perm.STAFF_MANAGE
+
+    @extend_schema(
+        request=PayPreviousSalarySerializer,
+        responses={200: SalaryPaymentSerializer(many=True)},
+    )
+    def post(self, request):
+        serializer = PayPreviousSalarySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        payments = services.pay_previous_salary(
+            staff=data["staff"],
+            before_year=data["year"],
+            before_month=data["month"],
+            amount=data["amount"],
+            paid_on=data["paid_on"],
+            mode=data["mode"],
+            note=data["note"],
+            user=request.user,
+            request=request,
+        )
+        return Response(SalaryPaymentSerializer(payments, many=True).data)
+
+
 class SalaryPaymentViewSet(viewsets.GenericViewSet):
     serializer_class = SalaryPaymentSerializer
     required_perms = Perm.STAFF_MANAGE
 
     def get_queryset(self):
         return SalaryPayment.objects.select_related("staff", "paid_by")
+
+    @extend_schema(request=SettleSalarySerializer, responses=SalaryPaymentSerializer)
+    @action(detail=True, methods=["post"], url_path="pay-remaining")
+    def pay_remaining(self, request, pk=None):
+        """Pay part or all of the remaining unpaid balance for a partially paid month."""
+        serializer = SettleSalarySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        payment = services.settle_salary_balance(
+            payment=self.get_object(),
+            amount=data["amount"],
+            paid_on=data["paid_on"],
+            mode=data["mode"],
+            note=data["note"],
+            user=request.user,
+            request=request,
+        )
+        return Response(SalaryPaymentSerializer(payment).data)
 
     @extend_schema(request=UndoSalarySerializer, responses={204: None})
     @action(detail=True, methods=["post"])

@@ -28,6 +28,7 @@ export const ORDER_STATUS: Record<string, StatusStyle> = {
 };
 
 export const INVOICE_STATUS: Record<string, StatusStyle> = {
+  draft: { label: 'Draft', color: 'amber' },
   issued: { label: 'Issued', color: 'green' },
   cancelled: { label: 'Cancelled', color: 'red' },
 };
