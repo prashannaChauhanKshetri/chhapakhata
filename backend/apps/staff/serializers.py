@@ -180,6 +180,7 @@ class SalaryPaymentSerializer(serializers.ModelSerializer):
     paid_on_bs = serializers.SerializerMethodField()
     mode_label = serializers.CharField(source="get_mode_display", read_only=True)
     paid_by_name = serializers.SerializerMethodField()
+    net_payable = serializers.SerializerMethodField()
 
     class Meta:
         model = SalaryPayment
@@ -191,6 +192,8 @@ class SalaryPaymentSerializer(serializers.ModelSerializer):
             "mode_label",
             "note",
             "net_paid",
+            "unpaid_balance",
+            "net_payable",
             "paid_by_name",
         ]
 
@@ -200,6 +203,9 @@ class SalaryPaymentSerializer(serializers.ModelSerializer):
     def get_paid_by_name(self, obj: SalaryPayment) -> str:
         user = obj.paid_by
         return (user.get_full_name() or user.username) if user else ""
+
+    def get_net_payable(self, obj: SalaryPayment):
+        return obj.net_paid + obj.unpaid_balance
 
 
 class PriorUnpaidMonthSerializer(serializers.Serializer):
@@ -331,6 +337,26 @@ class PaySalarySerializer(serializers.Serializer):
     staff = serializers.PrimaryKeyRelatedField(queryset=Staff.objects.all())
     year = serializers.IntegerField(min_value=2000, max_value=2200)
     month = serializers.IntegerField(min_value=1, max_value=12)
+    amount = serializers.DecimalField(
+        max_digits=10, decimal_places=2, required=False, allow_null=True
+    )
+    paid_on = serializers.DateField()
+    mode = serializers.ChoiceField(choices=PaymentMode.choices, default=PaymentMode.CASH)
+    note = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
+
+
+class SettleSalarySerializer(serializers.Serializer):
+    amount = serializers.DecimalField(max_digits=10, decimal_places=2)
+    paid_on = serializers.DateField()
+    mode = serializers.ChoiceField(choices=PaymentMode.choices, default=PaymentMode.CASH)
+    note = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
+
+
+class PayPreviousSalarySerializer(serializers.Serializer):
+    staff = serializers.PrimaryKeyRelatedField(queryset=Staff.objects.all())
+    year = serializers.IntegerField(min_value=2000, max_value=2200)
+    month = serializers.IntegerField(min_value=1, max_value=12)
+    amount = serializers.DecimalField(max_digits=10, decimal_places=2)
     paid_on = serializers.DateField()
     mode = serializers.ChoiceField(choices=PaymentMode.choices, default=PaymentMode.CASH)
     note = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")

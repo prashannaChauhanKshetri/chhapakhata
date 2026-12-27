@@ -16,12 +16,13 @@
 {% endblock %}
 {% block content %}
 {% if invoice.is_cancelled %}<div class="watermark">CANCELLED</div>{% endif %}
+{% if invoice.is_draft %}<div class="watermark">DRAFT</div>{% endif %}
 {% if sample %}<div class="watermark">SAMPLE</div>{% endif %}
 
 <div class="doc-header">
   {% include "documents/_shop_header.html" %}
   <div class="doc-title">
-    <h1>{% if invoice.is_vat_invoice %}Tax Invoice{% else %}Invoice{% endif %}</h1>
+    <h1>{% if invoice.is_draft %}Draft Invoice{% elif invoice.is_vat_invoice %}Tax Invoice{% else %}Invoice{% endif %}</h1>
     <div class="sub">No. <strong>{{ invoice.invoice_no }}</strong></div>
     {% if copy_number %}
       <div class="copy-mark">Copy of original – {{ copy_number }}</div>

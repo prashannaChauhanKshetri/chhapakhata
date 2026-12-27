@@ -16,6 +16,7 @@ import { modals } from '@mantine/modals';
 import {
   IconBan,
   IconCheck,
+  IconCopy,
   IconDotsVertical,
   IconFileInvoice,
   IconNotes,
@@ -167,6 +168,22 @@ export default function OrderDetailPage() {
 
   const printQuotation = () =>
     openFile(`/api/v1/orders/${order.id}/quotation-pdf/`).catch((e) => notifyError(e));
+
+  const copyAsQuotation = async () => {
+    try {
+      const copied = await unwrap(
+        api.POST('/api/v1/orders/{id}/duplicate/' as never, {
+          params: { path: { id: order.id } },
+          body: { confirm: false },
+        } as never),
+      );
+      await client.invalidateQueries({ queryKey: ['orders'] });
+      notifySuccess(t('Quotation {{no}} created', { no: (copied as OrderDetail).order_no }));
+      navigate(`/orders/${(copied as OrderDetail).id}`);
+    } catch (err) {
+      notifyError(err, t('Could not copy as quotation'));
+    }
+  };
   const printTickets = () =>
     openFile(`/api/v1/orders/${order.id}/job-tickets-pdf/`).catch((e) => notifyError(e));
   const activeInvoice = order.invoices.find((i) => i.status === 'issued');
@@ -273,14 +290,23 @@ export default function OrderDetailPage() {
                     {t('Open invoice')}
                   </Menu.Item>
                 )}
-                {a.can_edit && (
+                {a.can_edit ? (
                   <Menu.Item
                     leftSection={<IconPencil size={16} />}
                     onClick={() => navigate(`/orders/${order.id}/edit`)}
                   >
                     {t('Edit order')}
                   </Menu.Item>
+                ) : (
+                  activeInvoice && (
+                    <Menu.Item leftSection={<IconPencil size={16} />} disabled>
+                      {t('Edit order (cancel {{no}} first)', { no: activeInvoice.invoice_no })}
+                    </Menu.Item>
+                  )
                 )}
+                <Menu.Item leftSection={<IconCopy size={16} />} onClick={() => void copyAsQuotation()}>
+                  {t('Copy as quotation')}
+                </Menu.Item>
                 {a.can_edit_details && (
                   <Menu.Item
                     leftSection={<IconNotes size={16} />}

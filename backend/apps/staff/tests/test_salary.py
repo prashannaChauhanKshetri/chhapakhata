@@ -728,3 +728,41 @@ def test_mid_month_an_advance_bigger_than_the_pay_so_far_is_not_carried(ram, own
     with freeze_time("2026-08-16 12:00:00+05:45"):  # month over: 15,500 − 5,000
         s = sheet(ram)
         assert (s.net, s.carry_forward, s.notes) == (D("10500"), D("0"), [])
+
+
+def test_partial_salary_carries_unpaid_balance_forward_and_can_be_settled(ram, owner):
+    from freezegun import freeze_time
+
+    with freeze_time("2026-09-20 12:00:00+05:45"):  # Shrawan & Bhadra over
+        payment = services.pay_salary(
+            staff=ram,
+            bs_year=YEAR,
+            bs_month=MONTH,
+            amount=D("10000"),
+            paid_on=dt.date(2026, 8, 17),
+            mode="cash",
+            note="First installment",
+            user=owner,
+        )
+        assert payment.net_paid == D("10000.00")
+        assert payment.unpaid_balance == D("5500.00")
+
+        # Next month (Bhadra) sees the 5,500 remaining unpaid balance in prior_unpaid_months
+        bhadra = next(r for r in services.payroll(YEAR, MONTH + 1) if r.staff.pk == ram.pk)
+        prior_map = {(m.year, m.month): m.amount for m in bhadra.prior_unpaid_months}
+        assert prior_map[(YEAR, MONTH)] == D("5500.00")
+
+        # Settle the remaining balance
+        settled = services.settle_salary_balance(
+            payment=payment,
+            amount=D("5500"),
+            paid_on=dt.date(2026, 9, 18),
+            mode="bank",
+            note="Balance settled",
+            user=owner,
+        )
+        assert settled.net_paid == D("15500.00")
+        assert settled.unpaid_balance == D("0.00")
+        bhadra_after = next(r for r in services.payroll(YEAR, MONTH + 1) if r.staff.pk == ram.pk)
+        assert (YEAR, MONTH) not in {(m.year, m.month) for m in bhadra_after.prior_unpaid_months}
+        assert bhadra_after.previous_unpaid_total == bhadra.previous_unpaid_total - D("5500.00")

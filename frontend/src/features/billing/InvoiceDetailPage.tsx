@@ -12,10 +12,18 @@ import {
   Table,
   Text,
 } from '@mantine/core';
-import { IconBan, IconChevronDown, IconPrinter, IconReceipt2 } from '@tabler/icons-react';
+import {
+  IconBan,
+  IconCheck,
+  IconChevronDown,
+  IconPrinter,
+  IconReceipt2,
+  IconTrash,
+} from '@tabler/icons-react';
+import { modals } from '@mantine/modals';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 
 import { api, unwrap } from '@/api/client';
 import { openFile } from '@/api/files';
@@ -41,6 +49,7 @@ import { openReceivePayment } from './ReceivePaymentForm';
 export default function InvoiceDetailPage() {
   const { t } = useTranslation();
   const { id } = useParams();
+  const navigate = useNavigate();
   const { can } = useAuth();
   const client = useQueryClient();
   const {
@@ -59,7 +68,64 @@ export default function InvoiceDetailPage() {
 
   if (error) return <QueryError error={error} onRetry={() => void refetch()} />;
   if (!invoice) return <DetailSkeleton />;
+  const draft = (invoice.status as string) === 'draft';
   const cancelled = invoice.status === 'cancelled';
+
+  const issueDraft = () =>
+    modals.openConfirmModal({
+      title: t('Issue invoice from {{no}}?', { no: invoice.invoice_no }),
+      children: (
+        <Text size="sm">
+          {t(
+            'This assigns an official fiscal-year invoice number and posts the amount to the customer ledger. Once issued, it cannot be deleted.',
+          )}
+        </Text>
+      ),
+      labels: { confirm: t('Issue invoice'), cancel: t('Not yet') },
+      onConfirm: async () => {
+        try {
+          const issued = await unwrap(
+            api.POST('/api/v1/invoices/{id}/issue/' as never, {
+              params: { path: { id: invoice.id } },
+            } as never),
+          );
+          await Promise.all(
+            ['invoices', 'order', 'orders', 'customer', 'customers', 'dashboard'].map((k) =>
+              client.invalidateQueries({ queryKey: [k] }),
+            ),
+          );
+          notifySuccess(t('Invoice {{no}} issued', { no: (issued as InvoiceDetail).invoice_no }));
+        } catch (err) {
+          notifyError(err, t('Could not issue invoice'));
+        }
+      },
+    });
+
+  const deleteDraft = () =>
+    modals.openConfirmModal({
+      title: t('Delete draft {{no}}?', { no: invoice.invoice_no }),
+      children: (
+        <Text size="sm">
+          {t('The draft is removed. Its orders remain open and unbilled.')}
+        </Text>
+      ),
+      labels: { confirm: t('Delete draft'), cancel: t('Keep') },
+      confirmProps: { color: 'red' },
+      onConfirm: async () => {
+        try {
+          await unwrap(
+            api.DELETE('/api/v1/invoices/{id}/' as never, {
+              params: { path: { id: invoice.id } },
+            } as never),
+          );
+          await client.invalidateQueries({ queryKey: ['invoices'] });
+          notifySuccess(t('Draft deleted'));
+          navigate('/invoices', { replace: true });
+        } catch (err) {
+          notifyError(err, t('Could not delete draft'));
+        }
+      },
+    });
 
   const print = async (size: 'a4' | 'a5' | '80mm') => {
     try {
@@ -111,7 +177,12 @@ export default function InvoiceDetailPage() {
         description={`${invoice.is_vat_invoice ? t('Tax invoice') : t('Invoice · VAT not added')}${invoice.vat_note ? ` (${invoice.vat_note})` : ''} · ${t('Fiscal year')} ${invoice.fiscal_year}`}
         actions={
           <>
-            {!cancelled && can(Perm.PAYMENTS_RECEIVE) && toNumber(invoice.order_balance) > 0 && (
+            {draft && can(Perm.DOCUMENTS_ISSUE) && (
+              <Button leftSection={<IconCheck size={16} />} onClick={issueDraft}>
+                {t('Issue invoice')}
+              </Button>
+            )}
+            {!cancelled && !draft && can(Perm.PAYMENTS_RECEIVE) && toNumber(invoice.order_balance) > 0 && (
               <Button
                 variant="default"
                 leftSection={<IconReceipt2 size={16} />}
@@ -124,10 +195,15 @@ export default function InvoiceDetailPage() {
               <Menu position="bottom-end">
                 <Menu.Target>
                   <Button
+                    variant={draft ? 'default' : 'filled'}
                     leftSection={<IconPrinter size={16} />}
                     rightSection={<IconChevronDown size={14} />}
                   >
-                    {invoice.print_count > 0 ? t('Print copy') : t('Print')}
+                    {draft
+                      ? t('Print draft')
+                      : invoice.print_count > 0
+                        ? t('Print copy')
+                        : t('Print')}
                   </Button>
                 </Menu.Target>
                 <Menu.Dropdown>
@@ -137,7 +213,17 @@ export default function InvoiceDetailPage() {
                 </Menu.Dropdown>
               </Menu>
             )}
-            {!cancelled && can(Perm.INVOICES_CANCEL) && (
+            {draft && can(Perm.DOCUMENTS_ISSUE) && (
+              <Button
+                variant="default"
+                color="red"
+                leftSection={<IconTrash size={16} />}
+                onClick={deleteDraft}
+              >
+                {t('Delete draft')}
+              </Button>
+            )}
+            {!cancelled && !draft && can(Perm.INVOICES_CANCEL) && (
               <Button
                 variant="default"
                 color="red"
@@ -151,6 +237,13 @@ export default function InvoiceDetailPage() {
         }
       />
 
+      {draft && (
+        <Alert color="amber" mb="lg" title={t('Draft invoice')}>
+          {t(
+            'Saved for review only. No official invoice number has been assigned and nothing is posted to the customer ledger yet.',
+          )}
+        </Alert>
+      )}
       {cancelled && (
         <Alert color="red" mb="lg" title={t('Cancelled')}>
           {invoice.cancel_reason} · {formatDateTime(invoice.cancelled_at)} ·{' '}

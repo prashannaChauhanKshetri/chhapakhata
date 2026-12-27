@@ -105,7 +105,7 @@ class InvoiceDetailSerializer(InvoiceListSerializer):
         return f"{self._paid(obj):.2f}"
 
     def get_order_balance(self, obj: Invoice) -> str:
-        if obj.is_cancelled:
+        if obj.is_cancelled or obj.is_draft:
             return "0.00"
         return f"{obj.total - self._paid(obj):.2f}"
 
@@ -136,6 +136,11 @@ class InvoiceCreateSerializer(BillInputSerializer):
     orders = serializers.ListField(child=serializers.IntegerField(), min_length=1, required=False)
     order = serializers.PrimaryKeyRelatedField(
         queryset=Order.objects.all(), required=False, help_text="One order (older clients)."
+    )
+    as_draft = serializers.BooleanField(
+        required=False,
+        default=False,
+        help_text="Save as a draft for review without assigning an official invoice number.",
     )
 
     def validate(self, attrs):

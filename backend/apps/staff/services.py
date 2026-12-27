@@ -176,7 +176,8 @@ class MonthSheet:
 
     @property
     def total_outstanding(self) -> Decimal:
-        return self.previous_unpaid_total + (self.net if self.payment is None else ZERO)
+        current = self.payment.unpaid_balance if self.payment is not None else self.net
+        return self.previous_unpaid_total + current
 
 
 def month_sheet(
@@ -236,7 +237,7 @@ def month_sheet(
             earned=payment.earned,
             advances=advances,
             advances_total=payment.advances,
-            net=payment.net_paid,
+            net=payment.net_paid + payment.unpaid_balance,
             carry_forward=payment.carried_forward,
             payment=payment,
             opening_balance=payment.opening_balance,
@@ -374,7 +375,18 @@ def unpaid_salary_months_before(
     year, month = month_of(first)
     while (year, month) < (bs_year, bs_month):
         key = (year, month)
-        if key not in paid_months:
+        if key in paid_months:
+            paid = paid_months[key]
+            if paid.unpaid_balance > ZERO:
+                months.append(
+                    PriorUnpaidMonth(
+                        year=year,
+                        month=month,
+                        label=month_label(year, month),
+                        amount=paid.unpaid_balance,
+                    )
+                )
+        else:
             sheet = month_sheet(
                 staff,
                 year,
@@ -670,6 +682,7 @@ def pay_salary(
     bs_month: int,
     paid_on: dt.date,
     mode: str,
+    amount: Decimal | None = None,
     note: str = "",
     user: Any,
     request: Any = None,
@@ -710,6 +723,21 @@ def pay_salary(
                 }
             )
 
+    if amount is None:
+        paid_amount = sheet.net
+    else:
+        paid_amount = q2(amount)
+        if sheet.net == ZERO:
+            if paid_amount != ZERO:
+                raise ValidationError({"amount": "Nothing is payable for this month."})
+        elif paid_amount <= ZERO:
+            raise ValidationError({"amount": "The payment amount must be greater than zero."})
+        elif paid_amount > sheet.net:
+            raise ValidationError(
+                {"amount": f"Cannot pay more than {format_npr(sheet.net)} for this month."}
+            )
+    unpaid = q2(sheet.net - paid_amount)
+
     payment = SalaryPayment.objects.create(
         staff=staff,
         bs_year=bs_year,
@@ -727,7 +755,8 @@ def pay_salary(
         earned=sheet.earned,
         advances=sheet.advances_total,
         opening_balance=sheet.opening_balance,
-        net_paid=sheet.net,
+        net_paid=paid_amount,
+        unpaid_balance=unpaid,
         carried_forward=sheet.carry_forward,
         paid_on=paid_on,
         mode=mode,
@@ -743,15 +772,144 @@ def pay_salary(
             given_by=user,
             carried_from=payment,
         )
+    detail = (
+        f"Partial salary {format_npr(payment.net_paid)} paid to {staff.name} for "
+        f"{month_label(bs_year, bs_month)} ({format_npr(unpaid)} remaining)"
+        if unpaid > ZERO
+        else f"Salary {format_npr(payment.net_paid)} paid to {staff.name} for "
+        f"{month_label(bs_year, bs_month)}"
+    )
+    log_activity(user, "staff.salary_paid", staff, detail, request=request)
+    return payment
+
+
+@transaction.atomic
+def settle_salary_balance(
+    *,
+    payment: SalaryPayment,
+    amount: Decimal,
+    paid_on: dt.date,
+    mode: str,
+    note: str = "",
+    user: Any,
+    request: Any = None,
+) -> SalaryPayment:
+    """Record an additional payment toward a partially paid salary month."""
+    payment = SalaryPayment.objects.select_for_update().select_related("staff").get(pk=payment.pk)
+    if payment.unpaid_balance <= ZERO:
+        raise ValidationError({"amount": "This month's salary is already paid in full."})
+    if paid_on > local_today():
+        raise ValidationError({"paid_on": "The payment date cannot be in the future."})
+    paid_amount = q2(amount)
+    if paid_amount <= ZERO:
+        raise ValidationError({"amount": "The payment amount must be greater than zero."})
+    if paid_amount > payment.unpaid_balance:
+        raise ValidationError(
+            {
+                "amount": f"Cannot pay more than the remaining balance of "
+                f"{format_npr(payment.unpaid_balance)}."
+            }
+        )
+
+    payment.net_paid = q2(payment.net_paid + paid_amount)
+    payment.unpaid_balance = q2(payment.unpaid_balance - paid_amount)
+    payment.paid_on = paid_on
+    payment.mode = mode
+    clean_note = note.strip()
+    if clean_note:
+        payment.note = f"{payment.note}; {clean_note}".strip("; ")[:200]
+    payment.save(
+        update_fields=["net_paid", "unpaid_balance", "paid_on", "mode", "note", "updated_at"]
+    )
+
+    label = month_label(payment.bs_year, payment.bs_month)
+    status_note = (
+        f"({format_npr(payment.unpaid_balance)} remaining)"
+        if payment.unpaid_balance > ZERO
+        else "(balance settled)"
+    )
     log_activity(
         user,
         "staff.salary_paid",
-        staff,
-        f"Salary {format_npr(payment.net_paid)} paid to {staff.name} for "
-        f"{month_label(bs_year, bs_month)}",
+        payment.staff,
+        f"Remaining salary {format_npr(paid_amount)} paid to {payment.staff.name} for "
+        f"{label} {status_note}",
         request=request,
     )
     return payment
+
+
+@transaction.atomic
+def pay_previous_salary(
+    *,
+    staff: Staff,
+    before_year: int,
+    before_month: int,
+    amount: Decimal,
+    paid_on: dt.date,
+    mode: str,
+    note: str = "",
+    user: Any,
+    request: Any = None,
+) -> list[SalaryPayment]:
+    """Pay part or all of a worker's unpaid salary from earlier months, oldest first."""
+    staff = Staff.objects.select_for_update().get(pk=staff.pk)
+    if paid_on > local_today():
+        raise ValidationError({"paid_on": "The payment date cannot be in the future."})
+    remaining = q2(amount)
+    if remaining <= ZERO:
+        raise ValidationError({"amount": "The payment amount must be greater than zero."})
+
+    prior = unpaid_salary_months_before(staff, before_year, before_month)
+    total_prior = sum((m.amount for m in prior), ZERO)
+    if total_prior <= ZERO:
+        raise ValidationError({"amount": "There is no previous unpaid salary to pay."})
+    if remaining > total_prior:
+        raise ValidationError(
+            {
+                "amount": (
+                    f"Cannot pay more than the previous unpaid total of "
+                    f"{format_npr(total_prior)}."
+                )
+            }
+        )
+
+    updated: list[SalaryPayment] = []
+    for item in prior:
+        if remaining <= ZERO:
+            break
+        take = min(remaining, item.amount)
+        existing = SalaryPayment.objects.filter(
+            staff=staff, bs_year=item.year, bs_month=item.month
+        ).first()
+        if existing is not None:
+            updated.append(
+                settle_salary_balance(
+                    payment=existing,
+                    amount=take,
+                    paid_on=paid_on,
+                    mode=mode,
+                    note=note,
+                    user=user,
+                    request=request,
+                )
+            )
+        else:
+            updated.append(
+                pay_salary(
+                    staff=staff,
+                    bs_year=item.year,
+                    bs_month=item.month,
+                    amount=take,
+                    paid_on=paid_on,
+                    mode=mode,
+                    note=note,
+                    user=user,
+                    request=request,
+                )
+            )
+        remaining = q2(remaining - take)
+    return updated
 
 
 @transaction.atomic

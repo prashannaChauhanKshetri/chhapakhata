@@ -43,7 +43,12 @@ import { BS_MONTHS, formatAmount, formatNPR, toNumber } from '@/lib/format';
 
 import { openAttendanceCalendar } from './AttendanceCalendar';
 import { SalaryByMonthCard, SalaryMixCard, SalaryOutstandingCard } from './StaffCharts';
-import { openAdvanceForm, openPaySalary } from './StaffForms';
+import {
+  openAdvanceForm,
+  openPayPreviousSalary,
+  openPaySalary,
+  openSettleSalary,
+} from './StaffForms';
 import classes from './SalaryTab.module.css';
 
 /** "2083-08-07" → "7 Mangsir". */
@@ -51,6 +56,9 @@ const bsDayMonth = (bs: string | null) =>
   bs ? `${Number(bs.slice(8))} ${BS_MONTHS[Number(bs.slice(5, 7)) - 1] ?? ''}`.trim() : '';
 
 const monthParam = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}`;
+
+const unpaidBalanceOf = (payment: MonthSheet['payment']) =>
+  toNumber((payment as { unpaid_balance?: string } | null)?.unpaid_balance ?? 0);
 
 /** What makes up one worker's pay for the month, line by line, as on the slip. */
 function Breakdown({
@@ -439,7 +447,11 @@ export function SalaryTab() {
               title: t('Status'),
               render: (r) =>
                 r.payment ? (
-                  <Badge color="green">{t('Paid')}</Badge>
+                  unpaidBalanceOf(r.payment) > 0 ? (
+                    <Badge color="yellow">{t('Part paid')}</Badge>
+                  ) : (
+                    <Badge color="green">{t('Paid')}</Badge>
+                  )
                 ) : r.prior_unpaid_months.length > 0 && r.days_employed === 0 ? (
                   <Badge color="orange">{t('Prior balance')}</Badge>
                 ) : (
@@ -492,9 +504,23 @@ export function SalaryTab() {
               textAlign: 'right',
               render: (r) =>
                 r.payment ? (
-                  <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
-                    {t('Paid {{date}}', { date: bsDayMonth(r.payment.paid_on_bs) })}
-                  </Text>
+                  unpaidBalanceOf(r.payment) > 0 && data ? (
+                    <Button
+                      size="xs"
+                      variant="light"
+                      leftSection={<IconCash size={14} />}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openSettleSalary(r, data.label);
+                      }}
+                    >
+                      {t('Pay remaining')}
+                    </Button>
+                  ) : (
+                    <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
+                      {t('Paid {{date}}', { date: bsDayMonth(r.payment.paid_on_bs) })}
+                    </Text>
+                  )
                 ) : payable(r) && r.days_ahead === 0 && data ? (
                   <Button
                     size="xs"
@@ -505,6 +531,18 @@ export function SalaryTab() {
                     }}
                   >
                     {t('Pay')}
+                  </Button>
+                ) : toNumber(r.previous_unpaid_total) > 0 && data ? (
+                  <Button
+                    size="xs"
+                    variant="light"
+                    leftSection={<IconCash size={14} />}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openPayPreviousSalary(r, data.year, data.month);
+                    }}
+                  >
+                    {t('Pay previous')}
                   </Button>
                 ) : null,
             },
@@ -532,6 +570,14 @@ export function SalaryTab() {
                         {r.days_ahead > 0 ? t('Pay salary (after month end)') : t('Pay salary')}
                       </Menu.Item>
                     )}
+                    {toNumber(r.previous_unpaid_total) > 0 && data && (
+                      <Menu.Item
+                        leftSection={<IconCash size={16} />}
+                        onClick={() => openPayPreviousSalary(r, data.year, data.month)}
+                      >
+                        {t('Pay previous unpaid')}
+                      </Menu.Item>
+                    )}
                     <Menu.Item
                       leftSection={<IconCalendarMonth size={16} />}
                       onClick={() =>
@@ -550,6 +596,14 @@ export function SalaryTab() {
                     )}
                     {r.payment && (
                       <>
+                        {unpaidBalanceOf(r.payment) > 0 && data && (
+                          <Menu.Item
+                            leftSection={<IconCash size={16} />}
+                            onClick={() => openSettleSalary(r, data.label)}
+                          >
+                            {t('Pay remaining balance')}
+                          </Menu.Item>
+                        )}
                         <Menu.Item
                           leftSection={<IconPrinter size={16} />}
                           onClick={() =>

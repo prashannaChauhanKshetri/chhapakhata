@@ -159,6 +159,12 @@ class SalaryPayment(BusinessOwned, TimeStampedModel):
         help_text="The balance brought in from before the app, settled in this month.",
     )
     net_paid = models.DecimalField(max_digits=10, decimal_places=2)
+    unpaid_balance = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=0,
+        help_text="Remaining unpaid salary for this month, carried forward until settled.",
+    )
     carried_forward = models.DecimalField(
         max_digits=10,
         decimal_places=2,

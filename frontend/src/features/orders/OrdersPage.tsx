@@ -177,7 +177,11 @@ export default function OrdersPage() {
               onPageChange={list.setPage}
               sortStatus={list.sortStatus as never}
               onSortStatusChange={list.setSort as never}
-              noRecordsText={t('No orders here')}
+              noRecordsText={
+                view === 'quotation'
+                  ? t('No quotations yet — use “Save as quotation” when creating a new order')
+                  : t('No orders here')
+              }
               onRowClick={({ record }) => navigate(`/orders/${record.id}`)}
               columns={[
                 {

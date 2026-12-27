@@ -96,7 +96,7 @@ export function MakeBillForm({ customerId, preselect = [], onDone }: MakeBillPro
   const toggle = (id: number) =>
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
-  const make = async () => {
+  const make = async (asDraft = false) => {
     setBusy(true);
     try {
       const invoice = await unwrap(
@@ -107,7 +107,8 @@ export function MakeBillForm({ customerId, preselect = [], onDone }: MakeBillPro
             add_vat: vatOn,
             vat_note: vatOn ? '' : vatNote.trim(),
             notes: notes.trim(),
-          },
+            as_draft: asDraft,
+          } as never,
         }),
       );
       await Promise.all(
@@ -115,7 +116,11 @@ export function MakeBillForm({ customerId, preselect = [], onDone }: MakeBillPro
           client.invalidateQueries({ queryKey: [k] }),
         ),
       );
-      notifySuccess(t('Bill {{no}} made', { no: invoice.invoice_no }));
+      notifySuccess(
+        asDraft
+          ? t('Draft {{no}} saved', { no: invoice.invoice_no })
+          : t('Bill {{no}} made', { no: invoice.invoice_no }),
+      );
       onDone(invoice.id);
     } catch (err) {
       notifyError(err, t('Bill not made'));
@@ -315,10 +320,18 @@ export function MakeBillForm({ customerId, preselect = [], onDone }: MakeBillPro
           {t('Cancel')}
         </Button>
         <Button
+          variant="default"
+          disabled={!chosen.length || !!previewError || preview.isFetching}
+          loading={busy}
+          onClick={() => void make(true)}
+        >
+          {t('Save as draft')}
+        </Button>
+        <Button
           leftSection={<IconFileInvoice size={16} />}
           disabled={!chosen.length || !!previewError || preview.isFetching}
           loading={busy}
-          onClick={() => void make()}
+          onClick={() => void make(false)}
         >
           {t('Make bill')}
         </Button>

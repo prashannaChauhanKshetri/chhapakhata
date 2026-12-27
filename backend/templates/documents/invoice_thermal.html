@@ -9,7 +9,8 @@
   <div class="t-shop">{{ shop.name }}</div>
   <div class="t-meta">{{ shop.address }}{% if shop.phone %}<br>Tel {{ shop.phone }}{% endif %}{% if shop.email %}<br>{{ shop.email }}{% endif %}
     {% if shop.pan_vat_number %}<br>{% if shop.is_vat_registered %}VAT{% else %}PAN{% endif %} No. {{ shop.pan_vat_number }}{% endif %}</div>
-  <div class="t-title">{% if invoice.is_vat_invoice %}Tax Invoice{% else %}Invoice{% endif %}</div>
+  <div class="t-title">{% if invoice.is_draft %}Draft Invoice{% elif invoice.is_vat_invoice %}Tax Invoice{% else %}Invoice{% endif %}</div>
+  {% if invoice.is_draft %}<div class="t-copy">DRAFT — FOR REVIEW ONLY</div>{% endif %}
   {% if copy_number %}<div class="t-copy">COPY OF ORIGINAL – {{ copy_number }}</div>{% endif %}
   {% if invoice.is_cancelled %}<div class="t-copy">CANCELLED</div>{% endif %}
 </div>
@@ -37,7 +38,7 @@
 {% endif %}
 {% if invoice.round_off %}<div class="t-row"><span>Round off</span><span>{{ invoice.round_off|amount }}</span></div>{% endif %}
 <div class="t-row t-grand"><span>TOTAL</span><span>Rs. {{ invoice.total|amount }}</span></div>
-{% if not invoice.is_cancelled %}
+{% if not invoice.is_cancelled and not invoice.is_draft %}
   <div class="t-row"><span>Paid</span><span>{{ paid|amount }}</span></div>
   <div class="t-row"><span><strong>Balance</strong></span><span><strong>{{ balance|amount }}</strong></span></div>
 {% endif %}

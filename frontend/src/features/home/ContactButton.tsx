@@ -5,7 +5,7 @@ import { IconBrandGmail, IconCopy, IconMail } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 
 export const EMAIL = 'prashannachauhankshetri@gmail.com';
-const SUBJECT = 'ChhapaKhata for my shop';
+const SUBJECT = 'ChhapaKhata for my Business';
 const MAILTO = `mailto:${EMAIL}?subject=${encodeURIComponent(SUBJECT)}`;
 const GMAIL = `https://mail.google.com/mail/?view=cm&fs=1&to=${EMAIL}&su=${encodeURIComponent(SUBJECT)}`;
 

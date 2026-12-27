@@ -62,9 +62,11 @@ class InvoiceViewSet(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     mixins.CreateModelMixin,
+    mixins.UpdateModelMixin,
+    mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Tax invoices. Never deleted: cancel with a reason instead."""
+    """Tax invoices and pre-approval drafts. Issued invoices are never deleted."""
 
     filterset_class = InvoiceFilter
     search_fields = ["invoice_no", "customer_name", "customer_phone", "orders__order_no"]
@@ -74,7 +76,11 @@ class InvoiceViewSet(
         "list": Perm.INVOICES_VIEW,
         "retrieve": Perm.INVOICES_VIEW,
         "create": Perm.DOCUMENTS_ISSUE,
+        "update": Perm.DOCUMENTS_ISSUE,
+        "partial_update": Perm.DOCUMENTS_ISSUE,
+        "destroy": Perm.DOCUMENTS_ISSUE,
         "preview": Perm.DOCUMENTS_ISSUE,
+        "issue": Perm.DOCUMENTS_ISSUE,
         "cancel": Perm.INVOICES_CANCEL,
         "print": Perm.DOCUMENTS_ISSUE,
     }
@@ -90,11 +96,12 @@ class InvoiceViewSet(
 
     @extend_schema(request=InvoiceCreateSerializer, responses={201: InvoiceDetailSerializer})
     def create(self, request, *args, **kwargs):
-        """Make a bill for one or more of a customer's orders, with or without VAT."""
+        """Make a bill (or save a draft) for one or more of a customer's orders."""
         serializer = InvoiceCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        invoice = services.issue_bill(
+        fn = services.save_draft_bill if data.get("as_draft") else services.issue_bill
+        invoice = fn(
             customer=data["customer"],
             orders=data["orders"],
             user=request.user,
@@ -104,6 +111,36 @@ class InvoiceViewSet(
             request=request,
         )
         return Response(InvoiceDetailSerializer(invoice).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(request=InvoiceCreateSerializer, responses=InvoiceDetailSerializer)
+    def update(self, request, *args, **kwargs):
+        """Update an unissued draft invoice."""
+        serializer = InvoiceCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        invoice = services.update_draft_bill(
+            invoice=self.get_object(),
+            customer=data.get("customer"),
+            orders=data["orders"],
+            user=request.user,
+            add_vat=data.get("add_vat"),
+            vat_note=data.get("vat_note", ""),
+            notes=data.get("notes", ""),
+            request=request,
+        )
+        return Response(InvoiceDetailSerializer(invoice).data)
+
+    def perform_destroy(self, instance):
+        services.delete_draft_bill(invoice=instance, user=self.request.user, request=self.request)
+
+    @extend_schema(request=None, responses=InvoiceDetailSerializer)
+    @action(detail=True, methods=["post"])
+    def issue(self, request, pk=None):
+        """Issue a draft invoice, assigning its number and posting to the ledger."""
+        invoice = services.issue_draft_bill(
+            invoice=self.get_object(), user=request.user, request=request
+        )
+        return Response(InvoiceDetailSerializer(invoice).data)
 
     @extend_schema(request=BillInputSerializer, responses=BillPreviewSerializer)
     @action(detail=False, methods=["post"])

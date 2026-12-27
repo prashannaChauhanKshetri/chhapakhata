@@ -14,6 +14,7 @@ urlpatterns = [
     path("attendance/month/", views.AttendanceMonthView.as_view(), name="attendance-month"),
     path("salary/", views.SalaryView.as_view(), name="salary"),
     path("salary/pay/", views.PaySalaryView.as_view(), name="salary-pay"),
+    path("salary/pay-previous/", views.PayPreviousSalaryView.as_view(), name="salary-pay-previous"),
     path("salary/months/", views.SalaryMonthsView.as_view(), name="salary-months"),
     *router.urls,
 ]
