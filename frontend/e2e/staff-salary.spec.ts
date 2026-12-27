@@ -35,13 +35,15 @@ test('owner adds a worker, marks a day, gives an advance, pays and undoes the sa
   const row = owner.getByRole('row').filter({ hasText: name }).first();
   await expect(row.getByText('Not paid')).toBeVisible();
   await row.getByRole('button', { name: `Actions for ${name}` }).click();
-  await owner.getByRole('menuitem', { name: 'Give advance' }).click();
+  await owner.getByRole('menuitem', { name: 'Record salary advance' }).click();
   await owner.getByRole('dialog').getByRole('textbox', { name: 'Amount (Rs)' }).fill('500');
-  await owner.getByRole('dialog').getByRole('button', { name: 'Give advance' }).click();
-  await expect(owner.getByText(/Advance Rs\. 500\.00 to/)).toBeVisible();
+  await owner.getByRole('dialog').getByRole('button', { name: 'Record salary advance' }).click();
+  await expect(owner.getByText(/Salary advance of Rs\. 500\.00 recorded for/)).toBeVisible();
 
   await row.click(); // the breakdown
-  await expect(owner.getByText('Advance on', { exact: false })).toBeVisible();
+  await expect(owner.getByText('Salary advance paid on', { exact: false })).toBeVisible();
+  await expect(owner.getByText('Paid by Cash', { exact: true })).toBeVisible();
+  await expect(owner.getByText('− 500.00', { exact: true })).toBeVisible();
   await expect(owner.getByText(saturday ? /Saturdays worked: 1/ : /Days absent: 1/)).toBeVisible();
 
   // The month is still running: Pay waits for its end …
@@ -208,9 +210,9 @@ test('a worker added by mistake is deleted; one with an advance can only leave',
   await owner.goto('/staff/salary');
   const row = owner.getByRole('row').filter({ hasText: kept }).first();
   await row.getByRole('button', { name: `Actions for ${kept}` }).click();
-  await owner.getByRole('menuitem', { name: 'Give advance' }).click();
+  await owner.getByRole('menuitem', { name: 'Record salary advance' }).click();
   await owner.getByRole('dialog').getByRole('textbox', { name: 'Amount (Rs)' }).fill('100');
-  await owner.getByRole('dialog').getByRole('button', { name: 'Give advance' }).click();
+  await owner.getByRole('dialog').getByRole('button', { name: 'Record salary advance' }).click();
   await expect(owner.getByRole('dialog')).toBeHidden();
   await owner.goto('/staff/list');
   await owner.getByText(kept).click();

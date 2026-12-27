@@ -164,7 +164,7 @@ export function AbsentByMonthCard({ register }: { register: MonthRegister }) {
   );
 }
 
-/** Where this month's salary goes: paid, still to pay, and advances already given. */
+/** Where this month's salary goes: paid, still payable, and advances deducted. */
 export function SalaryMixCard({ payroll }: { payroll: Payroll }) {
   const { t } = useTranslation();
   const paid = toNumber(payroll.total_paid);
@@ -181,7 +181,7 @@ export function SalaryMixCard({ payroll }: { payroll: Payroll }) {
       segments={[
         { label: t('Paid'), value: paid, color: CATEGORICAL[1] },
         { label: t('Still to pay'), value: toPay, color: CATEGORICAL[0] },
-        { label: t('Advances given'), value: advances, color: CATEGORICAL[2] },
+        { label: t('Advances deducted'), value: advances, color: CATEGORICAL[2] },
       ].filter((s) => s.value > 0)}
       centre={formatNPRCompact(total).replace('Rs. ', '')}
       centreCaption={t('this month')}
@@ -200,9 +200,9 @@ export function SalaryOutstandingCard({ payroll }: { payroll: Payroll }) {
   return (
     <DonutCard
       title={t('Total outstanding')}
-      description={t('Previous unpaid plus this month’s unpaid net')}
+      description={t('Salary arrears plus this month’s unpaid net salary')}
       segments={[
-        { label: t('Previous unpaid'), value: previous, color: STATUS.danger },
+        { label: t('Salary arrears'), value: previous, color: STATUS.danger },
         { label: t('To pay this month'), value: current, color: CATEGORICAL[0] },
       ]}
       centre={formatNPRCompact(total).replace('Rs. ', '')}
@@ -213,7 +213,7 @@ export function SalaryOutstandingCard({ payroll }: { payroll: Payroll }) {
   );
 }
 
-/** Net pay of the whole team for the last six BS months. */
+/** Net salary payable to the whole team for the last six BS months. */
 export function SalaryByMonthCard({ payroll }: { payroll: Payroll }) {
   const { t } = useTranslation();
   const months = useSixMonths();
@@ -242,9 +242,9 @@ export function SalaryByMonthCard({ payroll }: { payroll: Payroll }) {
   return (
     <BarsCard
       title={t('Salary by month')}
-      description={t('Net pay for the whole team, last 6 months')}
+      description={t('Net salary payable for the whole team, last 6 months')}
       data={data}
-      series={[{ key: 'net', label: t('Net pay'), color: CATEGORICAL[0] }]}
+      series={[{ key: 'net', label: t('Net salary payable'), color: CATEGORICAL[0] }]}
       format={formatRupees}
       tick={compactTick}
       highlight={months.indexOf(current)}

@@ -323,7 +323,12 @@ function AdvanceForm({
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const form = useForm({
-    initialValues: { date: todayISO(), amount: '' as number | string, note: '' },
+    initialValues: {
+      date: todayISO(),
+      amount: '' as number | string,
+      mode: 'cash' as components['schemas']['ModeEnum'],
+      note: '',
+    },
     validate: { amount: (v) => (toNumber(v) > 0 ? null : t('Enter the amount')) },
   });
 
@@ -335,6 +340,7 @@ function AdvanceForm({
           body: {
             staff: staff.id,
             date: values.date,
+            mode: values.mode,
             amount: String(values.amount),
             note: values.note,
           },
@@ -342,7 +348,10 @@ function AdvanceForm({
       );
       await client.invalidateQueries({ queryKey: ['staff'] });
       notifySuccess(
-        t('Advance {{amount}} to {{name}}', { amount: formatNPR(values.amount), name: staff.name }),
+        t('Salary advance of {{amount}} recorded for {{name}}', {
+          amount: formatNPR(values.amount),
+          name: staff.name,
+        }),
       );
       onDone();
     } catch (e) {
@@ -356,7 +365,9 @@ function AdvanceForm({
     <form onSubmit={submit} noValidate>
       <Stack gap="sm">
         <Text size="sm" c="dimmed">
-          {t('Taken off the salary of the month it is given in.')}
+          {t(
+            'Paid before payroll and deducted from this month’s salary. Any excess carries forward.',
+          )}
         </Text>
         <NumberInput
           label={t('Amount (Rs)')}
@@ -368,11 +379,17 @@ function AdvanceForm({
           {...form.getInputProps('amount')}
         />
         <OrderDateField
-          label={t('Given on')}
+          label={t('Paid on')}
           value={form.values.date}
           onChange={(ad) => form.setFieldValue('date', ad)}
           error={form.errors.date}
           showHint={false}
+        />
+        <Select
+          label={t('Paid by')}
+          data={PAYMENT_MODES.map((m) => ({ ...m, label: t(m.label) }))}
+          allowDeselect={false}
+          {...form.getInputProps('mode')}
         />
         <TextInput label={t('Note')} placeholder={t('Optional')} {...form.getInputProps('note')} />
         <Group justify="flex-end" gap="xs">
@@ -380,7 +397,7 @@ function AdvanceForm({
             {t('Cancel')}
           </Button>
           <Button type="submit" loading={busy}>
-            {t('Give advance')}
+            {t('Record salary advance')}
           </Button>
         </Group>
       </Stack>
@@ -390,7 +407,7 @@ function AdvanceForm({
 
 export function openAdvanceForm(staff: { id: number; name: string }) {
   const id = modals.open({
-    title: `Advance · ${staff.name}`,
+    title: `Salary advance · ${staff.name}`,
     children: <AdvanceForm staff={staff} onDone={() => modals.close(id)} />,
   });
 }
@@ -474,7 +491,7 @@ function PaySalaryForm({
     <form onSubmit={submit} noValidate>
       <Stack gap="sm">
         <Group justify="space-between" align="baseline">
-          <Text c="dimmed">{t('Net payable')}</Text>
+          <Text c="dimmed">{t('Net salary payable')}</Text>
           <Money value={sheet.net} fz={26} fw={700} />
         </Group>
         <Text size="sm" c="dimmed">
@@ -581,15 +598,18 @@ function SettleSalaryForm({
     setBusy(true);
     try {
       await unwrap(
-        api.POST('/api/v1/salary-payments/{id}/pay-remaining/' as never, {
-          params: { path: { id: payment.id } },
-          body: {
-            amount: Number(values.amount).toFixed(2),
-            paid_on: values.paid_on,
-            mode: values.mode,
-            note: values.note,
-          },
-        } as never),
+        api.POST(
+          '/api/v1/salary-payments/{id}/pay-remaining/' as never,
+          {
+            params: { path: { id: payment.id } },
+            body: {
+              amount: Number(values.amount).toFixed(2),
+              paid_on: values.paid_on,
+              mode: values.mode,
+              note: values.note,
+            },
+          } as never,
+        ),
       );
       await client.invalidateQueries({ queryKey: ['staff'] });
       notifySuccess(
@@ -728,17 +748,20 @@ function PayPreviousSalaryForm({
     setBusy(true);
     try {
       await unwrap(
-        api.POST('/api/v1/salary/pay-previous/' as never, {
-          body: {
-            staff: sheet.staff.id,
-            year,
-            month,
-            amount: Number(values.amount).toFixed(2),
-            paid_on: values.paid_on,
-            mode: values.mode,
-            note: values.note,
-          },
-        } as never),
+        api.POST(
+          '/api/v1/salary/pay-previous/' as never,
+          {
+            body: {
+              staff: sheet.staff.id,
+              year,
+              month,
+              amount: Number(values.amount).toFixed(2),
+              paid_on: values.paid_on,
+              mode: values.mode,
+              note: values.note,
+            },
+          } as never,
+        ),
       );
       await client.invalidateQueries({ queryKey: ['staff'] });
       notifySuccess(
@@ -759,7 +782,7 @@ function PayPreviousSalaryForm({
     <form onSubmit={submit} noValidate>
       <Stack gap="sm">
         <Group justify="space-between" align="baseline">
-          <Text c="dimmed">{t('Previous unpaid total')}</Text>
+          <Text c="dimmed">{t('Salary arrears total')}</Text>
           <Money value={totalPrevious} fz={24} fw={700} />
         </Group>
         <Stack gap={4}>
@@ -821,7 +844,7 @@ function PayPreviousSalaryForm({
 
 export function openPayPreviousSalary(sheet: MonthSheet, year: number, month: number) {
   const id = modals.open({
-    title: `${sheet.staff.name} · ${tSafe('Previous unpaid salary')}`,
+    title: `${sheet.staff.name} · ${tSafe('Salary arrears')}`,
     children: (
       <PayPreviousSalaryForm
         sheet={sheet}
