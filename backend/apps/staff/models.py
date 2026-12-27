@@ -108,6 +108,8 @@ class StaffAdvance(BusinessOwned, TimeStampedModel):
 
     staff = models.ForeignKey(Staff, on_delete=models.PROTECT, related_name="advances")
     date = models.DateField()
+    # Historical entries and carried balances have no separately recorded payment method.
+    mode = models.CharField(max_length=10, choices=PaymentMode.choices, null=True, blank=True)
     amount = models.DecimalField(
         max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))]
     )

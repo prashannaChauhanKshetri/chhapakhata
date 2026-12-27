@@ -193,15 +193,42 @@ def test_daily_register_and_marking_through_the_api(api, owner, ram):
 
 def test_salary_month_pay_and_slip_through_the_api(api, owner, ram, shop):
     client = api(owner)
-    client.post(
+    missing_mode = client.post(
         "/api/v1/staff-advances/",
         {"staff": ram.pk, "date": TUESDAY.isoformat(), "amount": "2000", "note": "Rent"},
         format="json",
     )
+    assert missing_mode.status_code == 400
+    missing_mode = client.post(
+        "/api/v1/staff-advances/",
+        {
+            "staff": ram.pk,
+            "date": TUESDAY.isoformat(),
+            "mode": None,
+            "amount": "2000",
+            "note": "Rent",
+        },
+        format="json",
+    )
+    assert missing_mode.status_code == 400
+    response = client.post(
+        "/api/v1/staff-advances/",
+        {
+            "staff": ram.pk,
+            "date": TUESDAY.isoformat(),
+            "mode": "wallet",
+            "amount": "2000",
+            "note": "Rent",
+        },
+        format="json",
+    )
+    assert response.status_code == 201
+    assert response.json()["mode"] == "wallet"
     month = client.get("/api/v1/salary/", {"month": "2083-04"}).json()
     assert month["label"] == "Shrawan 2083"
     row = month["rows"][0]
     assert (row["earned"], row["advances_total"], row["net"]) == ("15500.00", "2000.00", "13500.00")
+    assert row["advances"][0]["mode"] == "wallet"
     assert row["payment"] is None
 
     response = client.post(
@@ -222,6 +249,15 @@ def test_salary_month_pay_and_slip_through_the_api(api, owner, ram, shop):
         f"/api/v1/salary-payments/{payment_id}/undo/", {"reason": "Wrong month"}, format="json"
     )
     assert response.status_code == 204
+
+
+def test_legacy_advance_without_payment_mode_remains_visible_as_unknown(api, owner, ram):
+    services.give_advance(staff=ram, day=TUESDAY, amount=D("500"), note="Legacy entry", user=owner)
+
+    response = api(owner).get("/api/v1/salary/", {"month": "2083-04"})
+
+    assert response.status_code == 200
+    assert response.json()["rows"][0]["advances"][0]["mode"] is None
 
 
 def test_front_desk_and_operators_cannot_see_or_change_salaries(api, desk, operator, ram):

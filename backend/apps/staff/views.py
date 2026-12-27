@@ -29,6 +29,7 @@ from .serializers import (
     PaySalarySerializer,
     SalaryPaymentSerializer,
     SettleSalarySerializer,
+    StaffAdvanceCreateSerializer,
     StaffAdvanceSerializer,
     StaffMonthSerializer,
     StaffSerializer,
@@ -177,8 +178,9 @@ class StaffAdvanceViewSet(
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
 
+    @extend_schema(request=StaffAdvanceCreateSerializer)
     def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
+        serializer = StaffAdvanceCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         advance = services.give_advance(
@@ -186,6 +188,7 @@ class StaffAdvanceViewSet(
             day=data["date"],
             amount=Decimal(data["amount"]),
             note=data.get("note", ""),
+            mode=data["mode"],
             user=request.user,
             request=request,
         )

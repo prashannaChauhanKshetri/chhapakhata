@@ -42547,6 +42547,11 @@ components:
           type: string
           nullable: true
           readOnly: true
+        mode:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/ModeEnum'
+          - $ref: '#/components/schemas/NullEnum'
         amount:
           type: string
           format: decimal
@@ -42567,6 +42572,7 @@ components:
       - date_bs
       - given_by_name
       - id
+      - mode
       - note
       - staff
       - staff_name
@@ -42578,6 +42584,8 @@ components:
         date:
           type: string
           format: date
+        mode:
+          $ref: '#/components/schemas/ModeEnum'
         amount:
           type: string
           format: decimal
@@ -42588,6 +42596,7 @@ components:
       required:
       - amount
       - date
+      - mode
       - staff
     StaffAdvancesCreateAmountErrorComponent:
       type: object

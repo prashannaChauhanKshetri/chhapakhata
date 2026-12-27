@@ -629,7 +629,14 @@ def day_register(day: dt.date) -> list[dict[str, Any]]:
 
 @transaction.atomic
 def give_advance(
-    *, staff: Staff, day: dt.date, amount: Decimal, note: str, user: Any, request: Any = None
+    *,
+    staff: Staff,
+    day: dt.date,
+    amount: Decimal,
+    note: str,
+    user: Any,
+    mode: str | None = None,
+    request: Any = None,
 ) -> StaffAdvance:
     if amount <= 0:
         raise ValidationError({"amount": "The advance must be more than zero."})
@@ -638,13 +645,14 @@ def give_advance(
     _ensure_counted(staff, day)
     _ensure_open(staff, day)
     advance = StaffAdvance.objects.create(
-        staff=staff, date=day, amount=q2(amount), note=note.strip(), given_by=user
+        staff=staff, date=day, mode=mode, amount=q2(amount), note=note.strip(), given_by=user
     )
     log_activity(
         user,
         "staff.advance_given",
         staff,
-        f"Advance {format_npr(advance.amount)} to {staff.name} on {bs_string(day)} BS",
+        f"Salary advance {format_npr(advance.amount)} to {staff.name} on {bs_string(day)} BS "
+        f"by {advance.get_mode_display() if mode else 'unspecified method'}",
         request=request,
     )
     return advance

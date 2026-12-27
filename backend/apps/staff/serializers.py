@@ -145,6 +145,7 @@ class StaffAdvanceSerializer(serializers.ModelSerializer):
     date_bs = serializers.SerializerMethodField()
     carried = serializers.SerializerMethodField()
     given_by_name = serializers.SerializerMethodField()
+    mode = serializers.ChoiceField(choices=PaymentMode.choices, required=True, allow_null=True)
 
     class Meta:
         model = StaffAdvance
@@ -154,6 +155,7 @@ class StaffAdvanceSerializer(serializers.ModelSerializer):
             "staff_name",
             "date",
             "date_bs",
+            "mode",
             "amount",
             "note",
             "carried",
@@ -169,6 +171,16 @@ class StaffAdvanceSerializer(serializers.ModelSerializer):
     def get_given_by_name(self, obj: StaffAdvance) -> str:
         user = obj.given_by
         return (user.get_full_name() or user.username) if user else ""
+
+
+class StaffAdvanceCreateSerializer(serializers.ModelSerializer):
+    mode = serializers.ChoiceField(choices=PaymentMode.choices)
+
+    class Meta:
+        model = StaffAdvance
+        ref_name = "StaffAdvance"
+        fields = ["staff", "date", "mode", "amount", "note"]
+        extra_kwargs = {"note": {"required": False, "allow_blank": True}}
 
 
 class DayRefSerializer(serializers.Serializer):

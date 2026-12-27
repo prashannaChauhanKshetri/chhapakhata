@@ -11704,6 +11704,7 @@ export interface components {
             /** Format: date */
             date: string;
             readonly date_bs: string | null;
+            mode: (components["schemas"]["ModeEnum"] | components["schemas"]["NullEnum"]) | null;
             /** Format: decimal */
             amount: string;
             note: string;
@@ -11714,6 +11715,7 @@ export interface components {
             staff: number;
             /** Format: date */
             date: string;
+            mode: components["schemas"]["ModeEnum"];
             /** Format: decimal */
             amount: string;
             note?: string;
